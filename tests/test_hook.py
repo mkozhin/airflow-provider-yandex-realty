@@ -1,0 +1,308 @@
+from __future__ import annotations
+
+import json
+from unittest.mock import MagicMock, patch
+
+import pytest
+from airflow.exceptions import AirflowException
+from airflow.models import Connection
+
+from airflow_provider_yandex_realty.accounts import AccountAuth
+from airflow_provider_yandex_realty.hooks.yandex_realty import (
+    CALL_FIELDS,
+    YandexRealtyHook,
+    _BACKOFF_DELAYS,
+)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+_AUTH = AccountAuth(
+    x_authorization="partner-key",
+    token="y0__tok",
+    client_id="103575674",
+    agency_id="417938",
+)
+
+
+def _make_hook(account_id: str | None = None) -> YandexRealtyHook:
+    """Hook whose auth cache is pre-populated (no get_connection needed)."""
+    hook = YandexRealtyHook(conn_id="yr_test", account_id=account_id)
+    hook._auth = _AUTH
+    return hook
+
+
+def _mock_response(status_code: int, json_data: dict | None = None) -> MagicMock:
+    resp = MagicMock()
+    resp.status_code = status_code
+    resp.json.return_value = json_data if json_data is not None else {}
+    resp.text = str(json_data)
+    return resp
+
+
+def _sample_call(
+    timestamp: str | None = "2026-06-09T10:00:00+03:00",
+    revenue: float | None = 1500.0,
+) -> dict:
+    return {
+        "timestamp": timestamp,
+        "objectName": "ЖК Пример",
+        "incomingPhone": "+79001234567",
+        "internalPhone": "+74951234567",
+        "waitDuration": 5,
+        "callDuration": 120,
+        "revenue": revenue,
+        "objectType": "FLAT",
+        "campaignTariff": "MAXIMUM",
+        "clientTariff": "PREMIUM",
+    }
+
+
+# ---------------------------------------------------------------------------
+# _map_record
+# ---------------------------------------------------------------------------
+
+
+class TestMapRecord:
+    def test_full_record_12_fields(self):
+        hook = _make_hook()
+        record = hook._map_record(_sample_call())
+        assert len(record) == 12
+        assert list(record.keys()) == list(CALL_FIELDS)
+        assert record["call_datetime"] == "2026-06-09T10:00:00+03:00"
+        assert record["date"] == "2026-06-09"
+        assert record["object_name"] == "ЖК Пример"
+        assert record["incoming_phone"] == "+79001234567"
+        assert record["internal_phone"] == "+74951234567"
+        assert record["wait_duration"] == 5
+        assert record["call_duration"] == 120
+        assert record["revenue"] == 1500.0
+        assert record["object_type"] == "FLAT"
+        assert record["campaign_tariff"] == "MAXIMUM"
+        assert record["client_tariff"] == "PREMIUM"
+        assert record["is_targeted"] is True
+
+    def test_is_targeted_true_when_revenue_positive(self):
+        hook = _make_hook()
+        assert hook._map_record(_sample_call(revenue=0.01))["is_targeted"] is True
+
+    def test_is_targeted_false_when_revenue_zero(self):
+        hook = _make_hook()
+        assert hook._map_record(_sample_call(revenue=0))["is_targeted"] is False
+
+    def test_is_targeted_false_when_revenue_none(self):
+        hook = _make_hook()
+        assert hook._map_record(_sample_call(revenue=None))["is_targeted"] is False
+
+    def test_date_none_when_timestamp_none(self):
+        hook = _make_hook()
+        record = hook._map_record(_sample_call(timestamp=None))
+        assert record["call_datetime"] is None
+        assert record["date"] is None
+
+    def test_missing_fields_no_exception(self):
+        hook = _make_hook()
+        record = hook._map_record({})
+        assert record["call_datetime"] is None
+        assert record["date"] is None
+        assert record["object_name"] is None
+        assert record["is_targeted"] is False
+
+
+# ---------------------------------------------------------------------------
+# _make_request
+# ---------------------------------------------------------------------------
+
+
+class TestMakeRequest:
+    def test_request_headers_and_params(self):
+        hook = _make_hook()
+        ok = _mock_response(200, {"totalPages": 1, "calls": []})
+        with patch("requests.get", return_value=ok) as mock_get:
+            hook._make_request(_AUTH, 2, "2026-06-01", "2026-06-09", page_size=50)
+        kwargs = mock_get.call_args.kwargs
+        assert kwargs["headers"]["X-Authorization"] == "partner-key"
+        assert kwargs["headers"]["Authorization"] == "OAuth y0__tok"
+        assert kwargs["params"] == {
+            "clientId": "103575674",
+            "agencyId": "417938",
+            "fromDate": "2026-06-01",
+            "toDate": "2026-06-09",
+            "pageNum": 2,
+            "pageSize": 50,
+        }
+
+    def test_401_raises(self):
+        hook = _make_hook()
+        resp = _mock_response(401)
+        with patch("requests.get", return_value=resp):
+            with pytest.raises(AirflowException, match="401"):
+                hook._make_request(_AUTH, 0, "2026-06-09", "2026-06-09")
+
+    def test_network_error_raises(self):
+        import requests
+
+        hook = _make_hook()
+        with patch("requests.get", side_effect=requests.RequestException("boom")):
+            with pytest.raises(AirflowException, match="failed"):
+                hook._make_request(_AUTH, 0, "2026-06-09", "2026-06-09")
+
+    def test_invalid_json_raises(self):
+        hook = _make_hook()
+        resp = _mock_response(200)
+        resp.json.side_effect = ValueError("no json")
+        with patch("requests.get", return_value=resp):
+            with pytest.raises(AirflowException, match="invalid JSON"):
+                hook._make_request(_AUTH, 0, "2026-06-09", "2026-06-09")
+
+    def test_retries_on_429_then_succeeds(self):
+        hook = _make_hook()
+        fail = _mock_response(429)
+        ok = _mock_response(200, {"totalPages": 1, "calls": []})
+        with patch("requests.get", side_effect=[fail, ok]):
+            with patch("time.sleep") as mock_sleep:
+                result = hook._make_request(_AUTH, 0, "2026-06-09", "2026-06-09")
+        assert result == {"totalPages": 1, "calls": []}
+        mock_sleep.assert_called_once_with(_BACKOFF_DELAYS[0])
+
+    def test_500_backoff_schedule(self):
+        hook = _make_hook()
+        fails = [_mock_response(500)] * len(_BACKOFF_DELAYS)
+        ok = _mock_response(200, {"totalPages": 1, "calls": []})
+        with patch("requests.get", side_effect=fails + [ok]):
+            with patch("time.sleep") as mock_sleep:
+                hook._make_request(_AUTH, 0, "2026-06-09", "2026-06-09")
+        sleep_calls = [c.args[0] for c in mock_sleep.call_args_list]
+        assert sleep_calls == _BACKOFF_DELAYS
+
+    def test_retries_exhausted_raises(self):
+        hook = _make_hook()
+        fail = _mock_response(503)
+        with patch("requests.get", side_effect=[fail] * (len(_BACKOFF_DELAYS) + 1)):
+            with patch("time.sleep"):
+                with pytest.raises(AirflowException, match="503"):
+                    hook._make_request(_AUTH, 0, "2026-06-09", "2026-06-09")
+
+
+# ---------------------------------------------------------------------------
+# get_calls pagination
+# ---------------------------------------------------------------------------
+
+
+class TestGetCalls:
+    def test_single_page(self):
+        hook = _make_hook()
+        page0 = {"totalPages": 1, "calls": [_sample_call()]}
+        with patch.object(hook, "_make_request", side_effect=[page0]) as mock_req:
+            with patch("time.sleep") as mock_sleep:
+                result = hook.get_calls("2026-06-09", "2026-06-09")
+        assert len(result) == 1
+        assert result[0]["object_name"] == "ЖК Пример"
+        assert mock_req.call_count == 1
+        mock_sleep.assert_not_called()
+
+    def test_multiple_pages(self):
+        hook = _make_hook()
+        page0 = {"totalPages": 3, "calls": [_sample_call(), _sample_call()]}
+        page1 = {"totalPages": 3, "calls": [_sample_call()]}
+        page2 = {"totalPages": 3, "calls": [_sample_call()]}
+        with patch.object(hook, "_make_request", side_effect=[page0, page1, page2]) as mock_req:
+            with patch("time.sleep") as mock_sleep:
+                result = hook.get_calls("2026-06-09", "2026-06-09")
+        assert len(result) == 4
+        assert mock_req.call_count == 3
+        # sleep only between pages: 3 pages -> 2 sleeps
+        assert mock_sleep.call_count == 2
+        # page numbers requested
+        pages = [c.args[1] for c in mock_req.call_args_list]
+        assert pages == [0, 1, 2]
+
+    def test_total_pages_zero_returns_empty(self):
+        hook = _make_hook()
+        page0 = {"totalPages": 0, "calls": []}
+        with patch.object(hook, "_make_request", side_effect=[page0]) as mock_req:
+            with patch("time.sleep") as mock_sleep:
+                result = hook.get_calls("2026-06-09", "2026-06-09")
+        assert result == []
+        assert mock_req.call_count == 1
+        mock_sleep.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Auth cache: get_connection called exactly once
+# ---------------------------------------------------------------------------
+
+
+class TestAuthCache:
+    def test_get_connection_called_once_across_pages(self):
+        hook = YandexRealtyHook(conn_id="yr_test", account_id="103575674")
+        conn = Connection(
+            conn_id="yr_test",
+            conn_type="http",
+            password="y0__tok",
+            extra=json.dumps(
+                {
+                    "x_authorization": "partner-key",
+                    "agency_id": "417938",
+                    "accounts": [{"client_id": "103575674"}],
+                }
+            ),
+        )
+        hook.get_connection = MagicMock(return_value=conn)
+
+        page0 = {"totalPages": 2, "calls": [_sample_call()]}
+        page1 = {"totalPages": 2, "calls": [_sample_call()]}
+        with patch.object(hook, "_make_request", side_effect=[page0, page1]):
+            with patch("time.sleep"):
+                result = hook.get_calls("2026-06-09", "2026-06-09")
+
+        assert len(result) == 2
+        hook.get_connection.assert_called_once()
+
+    def test_get_auth_caches(self):
+        hook = YandexRealtyHook(conn_id="yr_test")
+        conn = Connection(
+            conn_id="yr_test",
+            conn_type="http",
+            password="y0__tok",
+            extra=json.dumps(
+                {
+                    "x_authorization": "partner-key",
+                    "agency_id": "417938",
+                    "client_id": "103575674",
+                }
+            ),
+        )
+        hook.get_connection = MagicMock(return_value=conn)
+        auth1 = hook._get_auth()
+        auth2 = hook._get_auth()
+        assert auth1 is auth2
+        hook.get_connection.assert_called_once()
+        assert auth1.client_id == "103575674"
+        assert auth1.token == "y0__tok"
+
+
+# ---------------------------------------------------------------------------
+# test_connection
+# ---------------------------------------------------------------------------
+
+
+class TestTestConnection:
+    def test_success(self):
+        hook = _make_hook()
+        with patch.object(hook, "_make_request", return_value={"totalPages": 0, "calls": []}) as m:
+            ok, msg = hook.test_connection()
+        assert ok is True
+        assert "connected" in msg.lower()
+        # page_size=1 used for the probe
+        assert m.call_args.kwargs.get("page_size") == 1
+
+    def test_failure(self):
+        hook = _make_hook()
+        with patch.object(hook, "_make_request", side_effect=AirflowException("401 boom")):
+            ok, msg = hook.test_connection()
+        assert ok is False
+        assert "401 boom" in msg
