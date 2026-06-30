@@ -15,6 +15,7 @@ build/
 *.egg-info/
 
 # Generated version file (setuptools-scm)
+airflow_provider_yandex_realty/_version.py
 /.claude/
 /docs/plans/
 /docs/adr/
