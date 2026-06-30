@@ -16,6 +16,7 @@ _CALLS_URL = "https://api.realty.yandex.net/2.0/publicPartner/calls"
 _RETRY_STATUSES = (429, 500, 502, 503, 504)
 _BACKOFF_DELAYS = [1, 2, 4]
 _PAGE_SLEEP = 0.2
+_PAGE_SIZE = 100
 
 #: Canonical ordered tuple of call record field names.
 #: Single source of truth for field names and their order:
@@ -90,7 +91,7 @@ class YandexRealtyHook(BaseHook):
         page: int,
         date_from: str,
         date_to: str,
-        page_size: int = 100,
+        page_size: int = _PAGE_SIZE,
     ) -> dict:
         """GET one page of calls.
 
@@ -155,9 +156,8 @@ class YandexRealtyHook(BaseHook):
         revenue = raw.get("revenue")
         # Guard against non-numeric revenue (e.g. a string): comparing with > 0
         # would raise TypeError and abort the run.
-        is_targeted = isinstance(revenue, (int, float)) and not isinstance(
-            revenue, bool
-        ) and revenue > 0
+        is_number = isinstance(revenue, (int, float)) and not isinstance(revenue, bool)
+        is_targeted = is_number and revenue > 0
         return {
             "call_datetime": call_datetime,
             "date": date_,
