@@ -147,12 +147,17 @@ def list_accounts(conn_id: str) -> list[Account]:
         accounts: list[Account] = []
         seen: set[str] = set()
         for entry in config.accounts:
-            if entry.client_id in seen:
+            # Deduplicate on the SANITIZED id, since that is the downstream
+            # identity (Account.id and resolve_account both normalise with
+            # _sanitize). Two raw client_ids that sanitize to the same value
+            # would otherwise produce two Account objects sharing one .id.
+            sanitized = _sanitize(entry.client_id)
+            if sanitized in seen:
                 log.warning(
                     "Duplicate account client_id; keeping the first, skipping the second.",
                 )
                 continue
-            seen.add(entry.client_id)
+            seen.add(sanitized)
             accounts.append(Account(id=entry.client_id))
         return accounts
     except Exception:

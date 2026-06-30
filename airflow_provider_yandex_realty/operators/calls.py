@@ -65,12 +65,25 @@ class YandexRealtyCallsOperator(BaseOperator):
         self.account_id = account_id
         self.add_snapshot_ts = add_snapshot_ts
 
+    @staticmethod
+    def _safe(component: str) -> str:
+        """Sanitize a path component so it cannot escape ``base_dir``.
+
+        ``date`` derives from an upstream API timestamp and ``account_id`` from
+        connection config; an absolute or separator-containing value could
+        otherwise escape ``base_dir`` via :func:`os.path.join`.
+        """
+        return re.sub(r"[^\w-]", "_", component)
+
     def _build_path(self, run_id: str, date: str, account_id: str | None = None) -> str:
-        safe_run_id = re.sub(r"[^\w-]", "_", run_id)
+        safe_run_id = self._safe(run_id)
+        safe_date = self._safe(date)
         ext = "json" if self.output_format == "json" else "csv"
         if account_id is not None:
-            return os.path.join(self.base_dir, account_id, safe_run_id, f"{date}.{ext}")
-        return os.path.join(self.base_dir, safe_run_id, f"{date}.{ext}")
+            return os.path.join(
+                self.base_dir, self._safe(account_id), safe_run_id, f"{safe_date}.{ext}"
+            )
+        return os.path.join(self.base_dir, safe_run_id, f"{safe_date}.{ext}")
 
     def _write(self, records: list[dict], path: str) -> None:
         os.makedirs(os.path.dirname(path), exist_ok=True)

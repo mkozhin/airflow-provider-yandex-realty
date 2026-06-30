@@ -121,6 +121,17 @@ class TestListAccounts:
             accounts = list_accounts("yandex_realty_test")
         assert [a.id for a in accounts] == ["103575674"]
 
+    def test_dedup_by_sanitized_client_id(self):
+        # Two distinct RAW client_ids that sanitize to the same id must collapse
+        # to a single Account, or downstream would hit DuplicateGroupId / path
+        # collisions and resolve_account would only match the first.
+        conn = _make_conn(
+            extra={"accounts": [{"client_id": "a.b"}, {"client_id": "a/b"}]}
+        )
+        with patch.object(Connection, "get_connection_from_secrets", return_value=conn):
+            accounts = list_accounts("yandex_realty_test")
+        assert [a.id for a in accounts] == ["a_b"]
+
     def test_excludes_single_form_client_id(self):
         conn = _make_conn(extra={"client_id": "103575674"})
         with patch.object(Connection, "get_connection_from_secrets", return_value=conn):

@@ -146,9 +146,18 @@ class YandexRealtyHook(BaseHook):
 
     def _map_record(self, raw: dict) -> dict:
         """Map a raw API call dict to the canonical 12-field output dict."""
-        call_datetime: str | None = raw.get("timestamp")
-        date_: str | None = call_datetime[:10] if call_datetime else None
+        call_datetime = raw.get("timestamp")
+        # Only slice when the timestamp is actually a string; a malformed
+        # (non-str) value must not abort the whole get_calls run.
+        date_: str | None = (
+            call_datetime[:10] if isinstance(call_datetime, str) else None
+        )
         revenue = raw.get("revenue")
+        # Guard against non-numeric revenue (e.g. a string): comparing with > 0
+        # would raise TypeError and abort the run.
+        is_targeted = isinstance(revenue, (int, float)) and not isinstance(
+            revenue, bool
+        ) and revenue > 0
         return {
             "call_datetime": call_datetime,
             "date": date_,
@@ -161,7 +170,7 @@ class YandexRealtyHook(BaseHook):
             "object_type": raw.get("objectType"),
             "campaign_tariff": raw.get("campaignTariff"),
             "client_tariff": raw.get("clientTariff"),
-            "is_targeted": revenue is not None and revenue > 0,
+            "is_targeted": is_targeted,
         }
 
     # ------------------------------------------------------------------

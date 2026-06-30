@@ -159,6 +159,8 @@ def test_operator_passes_account_id_to_hook(tmp_path):
         MockHook.return_value.get_calls.return_value = []
         op.execute(_make_context())
     MockHook.assert_called_once_with(conn_id="yandex_realty_test", account_id="my_acc")
+    # execute must pass the operator's date_from/date_to straight through.
+    MockHook.return_value.get_calls.assert_called_once_with("2026-06-01", "2026-06-03")
 
 
 def test_operator_drops_records_with_date_none(tmp_path):
@@ -170,6 +172,20 @@ def test_operator_drops_records_with_date_none(tmp_path):
 
     assert len(result) == 1
     assert result[0]["date"] == "2026-06-02"
+
+
+def test_malicious_date_cannot_escape_base_dir(tmp_path):
+    # A separator-containing date (upstream API timestamp[:10]) must be
+    # sanitized so the written file stays under base_dir.
+    op = _make_operator(base_dir=str(tmp_path))
+    record = {**_make_record("2026-06-01"), "date": "../../etc/passwd"}
+
+    with patch.object(YandexRealtyHook, "get_calls", return_value=[record]):
+        result = op.execute(_make_context())
+
+    path = result[0]["path"]
+    assert os.path.commonpath([str(tmp_path), os.path.abspath(path)]) == str(tmp_path)
+    assert ".." not in os.path.relpath(path, str(tmp_path)).split(os.sep)
 
 
 def test_snapshot_ts_added_to_json(tmp_path):
@@ -217,6 +233,29 @@ def test_snapshot_ts_not_added_to_csv(tmp_path):
     assert result[0]["snapshot_ts"] == "2026-06-01T12:00:00"
 
 
-def test_csv_fields_match_call_fields():
-    assert _CSV_FIELDS == list(CALL_FIELDS)
-    assert "snapshot_ts" not in _CSV_FIELDS
+def test_csv_header_matches_mapped_record_keys(tmp_path):
+    # The written CSV header must match the keys produced by the hook's
+    # _map_record (the actual mapped-record schema), not just a self-reference.
+    raw_call = {
+        "timestamp": "2026-06-01T10:00:00",
+        "objectName": "Object A",
+        "incomingPhone": "+70000000001",
+        "internalPhone": "+70000000002",
+        "waitDuration": 5,
+        "callDuration": 60,
+        "revenue": 100,
+        "objectType": "SELL",
+        "campaignTariff": "MAXIMUM",
+        "clientTariff": "EXTENDED",
+    }
+    mapped = YandexRealtyHook(conn_id="x")._map_record(raw_call)
+
+    op = _make_operator(base_dir=str(tmp_path), output_format="csv")
+    with patch.object(YandexRealtyHook, "get_calls", return_value=[mapped]):
+        result = op.execute(_make_context())
+
+    with open(result[0]["path"], encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        list(reader)
+    assert reader.fieldnames == list(mapped.keys())
+    assert "snapshot_ts" not in reader.fieldnames

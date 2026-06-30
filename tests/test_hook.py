@@ -12,6 +12,7 @@ from airflow_provider_yandex_realty.hooks.yandex_realty import (
     CALL_FIELDS,
     YandexRealtyHook,
     _BACKOFF_DELAYS,
+    _PAGE_SLEEP,
 )
 
 
@@ -111,6 +112,20 @@ class TestMapRecord:
         assert record["object_name"] is None
         assert record["is_targeted"] is False
 
+    def test_non_numeric_revenue_no_exception(self):
+        # A malformed (string) revenue must not raise; is_targeted falls to False.
+        hook = _make_hook()
+        record = hook._map_record(_sample_call(revenue="lots"))
+        assert record["revenue"] == "lots"
+        assert record["is_targeted"] is False
+
+    def test_non_str_timestamp_no_exception(self):
+        # A malformed (non-str) timestamp must not raise; date falls to None.
+        hook = _make_hook()
+        record = hook._map_record(_sample_call(timestamp=1234567890))
+        assert record["call_datetime"] == 1234567890
+        assert record["date"] is None
+
 
 # ---------------------------------------------------------------------------
 # _make_request
@@ -126,6 +141,7 @@ class TestMakeRequest:
         kwargs = mock_get.call_args.kwargs
         assert kwargs["headers"]["X-Authorization"] == "partner-key"
         assert kwargs["headers"]["Authorization"] == "OAuth y0__tok"
+        assert kwargs["timeout"] == 30
         assert kwargs["params"] == {
             "clientId": "103575674",
             "agencyId": "417938",
@@ -214,8 +230,9 @@ class TestGetCalls:
                 result = hook.get_calls("2026-06-09", "2026-06-09")
         assert len(result) == 4
         assert mock_req.call_count == 3
-        # sleep only between pages: 3 pages -> 2 sleeps
+        # sleep only between pages: 3 pages -> 2 sleeps, each the inter-page delay
         assert mock_sleep.call_count == 2
+        assert [c.args[0] for c in mock_sleep.call_args_list] == [_PAGE_SLEEP, _PAGE_SLEEP]
         # page numbers requested
         pages = [c.args[1] for c in mock_req.call_args_list]
         assert pages == [0, 1, 2]
@@ -223,6 +240,18 @@ class TestGetCalls:
     def test_total_pages_zero_returns_empty(self):
         hook = _make_hook()
         page0 = {"totalPages": 0, "calls": []}
+        with patch.object(hook, "_make_request", side_effect=[page0]) as mock_req:
+            with patch("time.sleep") as mock_sleep:
+                result = hook.get_calls("2026-06-09", "2026-06-09")
+        assert result == []
+        assert mock_req.call_count == 1
+        mock_sleep.assert_not_called()
+
+    def test_total_pages_missing_returns_empty(self):
+        # Documents behaviour: `totalPages` absent (or None) is treated as 0,
+        # so the first page's calls are NOT emitted.
+        hook = _make_hook()
+        page0 = {"calls": [_sample_call()]}
         with patch.object(hook, "_make_request", side_effect=[page0]) as mock_req:
             with patch("time.sleep") as mock_sleep:
                 result = hook.get_calls("2026-06-09", "2026-06-09")
