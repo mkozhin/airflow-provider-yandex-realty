@@ -33,8 +33,10 @@ dev = ["pytest>=7.0"]
 
 [project.urls]
 Homepage = "https://github.com/mkozhin/airflow-provider-yandex-realty"
-Documentation = "https://github.com/mkozhin/airflow-provider-yandex-realty"
+Documentation = "https://github.com/mkozhin/airflow-provider-yandex-realty#readme"
 Repository = "https://github.com/mkozhin/airflow-provider-yandex-realty"
+Changelog = "https://github.com/mkozhin/airflow-provider-yandex-realty/blob/main/CHANGELOG.md"
+Issues = "https://github.com/mkozhin/airflow-provider-yandex-realty/issues"
 
 [project.entry-points."apache_airflow_provider"]
 provider_info = "airflow_provider_yandex_realty:get_provider_info"

@@ -3,9 +3,9 @@
 uv.lock
 .ipynb_checkpoints
 __pycache__
+.pytest_cache
 **/.env
 .env
-/CLAUDE.md
 /PLAN.md
 .DS_Store
 
@@ -17,7 +17,3 @@ build/
 # Generated version file (setuptools-scm)
 airflow_provider_yandex_realty/_version.py
 /.claude/
-/docs/plans/
-/docs/adr/
-/CONTEXT.md
-

@@ -48,13 +48,24 @@ Create an Airflow connection of type **HTTP** (`conn_id = yandex_realty_default`
 }
 ```
 
-Use the `account_id` parameter on the operator to select which account to use
-(in multi-account mode it equals the sanitized `client_id`).
+Which account a task processes is decided by the operator's `account_id`
+parameter — it is a **selector into the connection**, not a credential:
+
+- **single-account** — omit `account_id` (leave it `None`); the `client_id` is
+  read from the connection's top-level `client_id`.
+- **multi-account** — you do **not** hardcode it. The DAG enumerates accounts
+  from the connection with `list_accounts()` and passes each `account_id`
+  automatically (it equals the sanitized `client_id`).
 
 ## Usage
 
 `YandexRealtyCallsOperator` collects calls for a date range, groups them by day,
-and writes one file per day.
+and writes one file per day. **One task processes one account.**
+
+### Single account
+
+Point the operator at the connection — nothing else is needed; the account is
+read from the connection's top-level `client_id`.
 
 ```python
 from airflow_provider_yandex_realty.operators.calls import YandexRealtyCallsOperator
@@ -66,9 +77,28 @@ collect = YandexRealtyCallsOperator(
     date_to="{{ ds }}",
     base_dir="/tmp/yandex_realty",
     output_format="json",      # "json" (NDJSON) or "csv"
-    account_id="103575674",    # multi-account: sanitized client_id; omit/None for single-account
     add_snapshot_ts=True,      # inject the DAG-run start timestamp (JSON only)
 )
+```
+
+### Multiple accounts
+
+Don't hardcode `account_id`. Read the accounts from the connection with
+`list_accounts()` and fan out one task per account — `account_id` comes from the
+connection, not by hand:
+
+```python
+from airflow_provider_yandex_realty.accounts import list_accounts
+from airflow_provider_yandex_realty.operators.calls import YandexRealtyCallsOperator
+
+for account in list_accounts("yandex_realty_default"):
+    YandexRealtyCallsOperator(
+        task_id=f"collect_{account.id}",
+        conn_id="yandex_realty_default",
+        account_id=account.id,     # selector into extra.accounts, taken from the connection
+        date_from="{{ ds }}",
+        date_to="{{ ds }}",
+    )
 ```
 
 `date_from`, `date_to` and `conn_id` are templated. `execute` returns a list of
