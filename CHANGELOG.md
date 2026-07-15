@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `client_id` column in the call export (both JSON and CSV), positioned right
+  after `date`. Sourced from the resolved account's `AccountAuth.client_id`,
+  so it works in both single- and multi-account modes.
+
 ## [0.1.0] - 2026-06-30
 
 ### Added

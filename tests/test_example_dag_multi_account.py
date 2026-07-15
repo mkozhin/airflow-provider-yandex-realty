@@ -115,10 +115,14 @@ class TestMultiAccountDagImport:
         mod = _import_dag_module([])
         assert mod.yandex_realty_to_bq_and_s3_multi_account is not None
 
-    def test_bq_schema_has_13_fields(self):
-        """BQ_SCHEMA must contain exactly 13 fields (12 CALL_FIELDS + snapshot_ts)."""
+    def test_bq_schema_has_14_fields(self):
+        """BQ_SCHEMA must contain exactly 14 fields (13 CALL_FIELDS + snapshot_ts)."""
+        from airflow_provider_yandex_realty.hooks.yandex_realty import CALL_FIELDS
+
         mod = _import_dag_module([])
-        assert len(mod.BQ_SCHEMA) == 13
+        assert len(mod.BQ_SCHEMA) == 14
+        # Names and order pinned: verifies client_id presence/position too.
+        assert [f["name"] for f in mod.BQ_SCHEMA] == list(CALL_FIELDS) + ["snapshot_ts"]
 
     def test_bq_schema_includes_snapshot_ts(self):
         """BQ_SCHEMA must include the snapshot_ts column for historical accumulation."""

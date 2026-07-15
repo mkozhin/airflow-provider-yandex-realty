@@ -92,36 +92,36 @@
 - Modify: `airflow_provider_yandex_realty/hooks/yandex_realty.py`
 - Modify: `tests/test_hook.py`
 
-- [ ] вставить `"client_id",` в `CALL_FIELDS` между `"date"` и `"object_name"`
-- [ ] обновить docstring/комментарий у `CALL_FIELDS` и `_map_record` («12-field» → «13-field»)
-- [ ] изменить сигнатуру на `_map_record(self, raw: dict, client_id: str) -> dict`
+- [x] вставить `"client_id",` в `CALL_FIELDS` между `"date"` и `"object_name"`
+- [x] обновить docstring/комментарий у `CALL_FIELDS` и `_map_record` («12-field» → «13-field»)
+- [x] изменить сигнатуру на `_map_record(self, raw: dict, client_id: str) -> dict`
       (новый параметр без значения по умолчанию → все места вызова обязаны его передавать)
-- [ ] в возвращаемом dict вставить `"client_id": client_id` сразу после `"date": date_`
-- [ ] в `get_calls` передать `auth.client_id` в **оба** вызова `_map_record`
+- [x] в возвращаемом dict вставить `"client_id": client_id` сразу после `"date": date_`
+- [x] в `get_calls` передать `auth.client_id` в **оба** вызова `_map_record`
       (первая страница — стр. 197, последующие — стр. 203)
-- [ ] обновить ВСЕ 8 мест вызова `_map_record` в `tests/test_hook.py`
+- [x] обновить ВСЕ 8 мест вызова `_map_record` в `tests/test_hook.py`
       (строки 73, 91, 95, 99, 103, 109, 118, 125) — добавить `client_id=...`, иначе `TypeError`
-- [ ] переименовать `test_full_record_12_fields` → `test_full_record_13_fields`, проверка «13 fields»,
+- [x] переименовать `test_full_record_12_fields` → `test_full_record_13_fields`, проверка «13 fields»,
       порядок ключей = `CALL_FIELDS`, `record["client_id"]` на позиции после `date`
-- [ ] добавить тест: значение `client_id` в записях `get_calls` берётся из `auth.client_id`
+- [x] добавить тест: значение `client_id` в записях `get_calls` берётся из `auth.client_id`
       (multi- и single-режим через pre-populated `_auth`)
-- [ ] run tests — must pass before task 2
+- [x] run tests — must pass before task 2
 
 ### Task 2: Propagate to operator JSON/CSV output (tests only)
 
 **Files:**
 - Modify: `tests/test_operator.py`
 
-- [ ] обновить хелпер `_make_record` в `tests/test_operator.py`: добавить `"client_id"` после `"date"`
-- [ ] обновить `test_csv_header_matches_mapped_record_keys` (стр. 251): вызов `_map_record` теперь
+- [x] обновить хелпер `_make_record` в `tests/test_operator.py`: добавить `"client_id"` после `"date"`
+- [x] обновить `test_csv_header_matches_mapped_record_keys` (стр. 251): вызов `_map_record` теперь
       требует `client_id=...`; заголовок CSV должен содержать `client_id` на позиции после `date`
-- [ ] добавить проверку JSON-вывода: `client_id` присутствует и стоит после `date`
+- [x] добавить проверку JSON-вывода: `client_id` присутствует и стоит после `date`
       (порядок ключей в записи)
-- [ ] добавить проверку CSV-вывода: колонка `client_id` присутствует в `reader.fieldnames`
+- [x] добавить проверку CSV-вывода: колонка `client_id` присутствует в `reader.fieldnames`
       сразу после `date`
-- [ ] проверить взаимодействие с `snapshot_ts`: при `add_snapshot_ts=True` в JSON есть и
+- [x] проверить взаимодействие с `snapshot_ts`: при `add_snapshot_ts=True` в JSON есть и
       `client_id` (поз. 3), и `snapshot_ts` (в конце); в CSV — только `client_id`
-- [ ] run tests — must pass before task 3
+- [x] run tests — must pass before task 3
 
 ### Task 3: Sync docs and example DAG schema
 
@@ -131,28 +131,28 @@
 - Modify: `examples/bq_and_s3_multi_account_dag.py`
 - Modify: `tests/test_example_dag_multi_account.py`
 
-- [ ] README.md: обновить перечень колонок (12 → 13), добавить `client_id` после `date`
-- [ ] CONTEXT.md: обновить описание `CALL_FIELDS` / `_CSV_FIELDS` и добавить строку про `client_id`
-- [ ] `examples/bq_and_s3_multi_account_dag.py`: добавить в `BQ_SCHEMA` колонку
+- [x] README.md: обновить перечень колонок (12 → 13), добавить `client_id` после `date`
+- [x] CONTEXT.md: обновить описание `CALL_FIELDS` / `_CSV_FIELDS` и добавить строку про `client_id`
+- [x] `examples/bq_and_s3_multi_account_dag.py`: добавить в `BQ_SCHEMA` колонку
       `{"name": "client_id", "type": "STRING", "mode": "NULLABLE"}` после `date`;
       поправить комментарий «12 …» → «13 …»
-- [ ] `tests/test_example_dag_multi_account.py` (ОБЯЗАТЕЛЬНО, не условно): `BQ_SCHEMA` станет
+- [x] `tests/test_example_dag_multi_account.py` (ОБЯЗАТЕЛЬНО, не условно): `BQ_SCHEMA` станет
       14 записей — изменить `assert len(mod.BQ_SCHEMA) == 13` → `== 14` (стр. 121) и поправить
       docstring/комментарий «12 CALL_FIELDS + snapshot_ts» → «13 CALL_FIELDS + snapshot_ts» (стр. 119)
-- [ ] run tests — must pass before next task
+- [x] run tests — must pass before next task
 
 ### Task 4: Verify acceptance criteria
-- [ ] `client_id` присутствует в JSON и CSV на позиции сразу после `date`
-- [ ] значение берётся из connection (`AccountAuth.client_id`) в multi- и single-режиме
-- [ ] `snapshot_ts` по-прежнему JSON-only и стоит в конце записи
-- [ ] запись содержит 13 полей; `list(record.keys()) == list(CALL_FIELDS)`
-- [ ] run full test suite: `pytest`
-- [ ] проект не имеет e2e-тестов — шаг пропущен осознанно
+- [x] `client_id` присутствует в JSON и CSV на позиции сразу после `date`
+- [x] значение берётся из connection (`AccountAuth.client_id`) в multi- и single-режиме
+- [x] `snapshot_ts` по-прежнему JSON-only и стоит в конце записи
+- [x] запись содержит 13 полей; `list(record.keys()) == list(CALL_FIELDS)`
+- [x] run full test suite: `pytest`
+- [x] проект не имеет e2e-тестов — шаг пропущен осознанно (skipped - no e2e in project)
 
 ### Task 5: [Final] Update documentation
-- [ ] финальная вычитка README.md / CONTEXT.md на согласованность
-- [ ] обновить CLAUDE.md, если появились новые паттерны (не ожидается)
-- [ ] move this plan to `docs/plans/completed/`
+- [x] финальная вычитка README.md / CONTEXT.md на согласованность (13 полей, `client_id` после `date` — подтверждено; leftover «12» не найдено)
+- [x] обновить CLAUDE.md, если появились новые паттерны (skipped — новых паттернов не введено)
+- [x] move this plan to `docs/plans/completed/` (harness moves plan after finalize)
 
 ## Post-Completion
 *Items requiring manual intervention or external systems — no checkboxes, informational only*

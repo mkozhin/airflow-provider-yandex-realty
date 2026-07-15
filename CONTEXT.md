@@ -4,7 +4,7 @@
 
 | Term | Definition |
 |---|---|
-| **Call** (звонок) | Единичная запись о звонке, возвращаемая партнёрским API Яндекс Недвижимости (`/2.0/publicPartner/calls`). Канонический вид: 12-польный dict, произведённый `YandexRealtyHook._map_record`. |
+| **Call** (звонок) | Единичная запись о звонке, возвращаемая партнёрским API Яндекс Недвижимости (`/2.0/publicPartner/calls`). Канонический вид: 13-польный dict, произведённый `YandexRealtyHook._map_record`. |
 | **Account / Cabinet** (кабинет) | Рекламный кабинет Яндекс Недвижимости с уникальным `client_id` и OAuth-токеном. Публичная идентичность: `Account(id)` — только санитизированный строковый id, без секретов. |
 | **Partner Key** (`x_authorization`) | Партнёрский ключ Яндекс Недвижимости. Общий для всех партнёрских клиентов Яндекса, статичный. Хранится в `extra.x_authorization`. Передаётся в заголовке `X-Authorization`. |
 | **OAuth Token** (`token`) | Токен авторизации. Один на коннекшен (не per-account). Хранится в `conn.password` — настоящий секрет. Передаётся в заголовке `Authorization: OAuth {token}`. Хранится **без префикса** `OAuth ` — код добавляет его при запросе. |
@@ -51,9 +51,11 @@ Lazy-кэш: `self._auth` инициализируется `None` в `__init__`,
 Получает `auth` явно от `get_calls`. Чистая HTTP-функция: не читает Connection, не знает о кэше. Тестируется изолированно с любым `AccountAuth`.
 
 ### `CALL_FIELDS: tuple[str, ...]`
-Модульная константа в `hooks/yandex_realty.py`. Канонический упорядоченный список 12 полей записи звонка. Единственный источник правды:
+Модульная константа в `hooks/yandex_realty.py`. Канонический упорядоченный список 13 полей записи звонка. Единственный источник правды:
 - `YandexRealtyHook._map_record` — ключи возвращаемого dict следуют этому порядку
 - `YandexRealtyCallsOperator._CSV_FIELDS = list(CALL_FIELDS)` — порядок колонок CSV
+
+Поле `client_id` стоит сразу после `date` (позиция 3). Значение — `client_id` резолвленного аккаунта (`AccountAuth.client_id`): в multi-режиме — выбранного `_AccountEntry`, в single-режиме — верхнеуровневого `extra.client_id`. Попадает и в JSON, и в CSV (в отличие от JSON-only `snapshot_ts`).
 
 ## Id sanitisation rule
 `re.sub(r"[^\w-]", "_", raw_id)` — любой символ вне `[A-Za-z0-9_-]` заменяется на `_`.
