@@ -68,13 +68,15 @@ def _sample_call(
 
 
 class TestMapRecord:
-    def test_full_record_12_fields(self):
+    def test_full_record_13_fields(self):
         hook = _make_hook()
-        record = hook._map_record(_sample_call())
-        assert len(record) == 12
+        record = hook._map_record(_sample_call(), client_id="103575674")
+        assert len(record) == 13
         assert list(record.keys()) == list(CALL_FIELDS)
         assert record["call_datetime"] == "2026-06-09T10:00:00+03:00"
         assert record["date"] == "2026-06-09"
+        # client_id sits right after date (order already pinned by CALL_FIELDS).
+        assert record["client_id"] == "103575674"
         assert record["object_name"] == "ЖК Пример"
         assert record["incoming_phone"] == "+79001234567"
         assert record["internal_phone"] == "+74951234567"
@@ -88,25 +90,34 @@ class TestMapRecord:
 
     def test_is_targeted_true_when_revenue_positive(self):
         hook = _make_hook()
-        assert hook._map_record(_sample_call(revenue=0.01))["is_targeted"] is True
+        assert (
+            hook._map_record(_sample_call(revenue=0.01), client_id="c")["is_targeted"]
+            is True
+        )
 
     def test_is_targeted_false_when_revenue_zero(self):
         hook = _make_hook()
-        assert hook._map_record(_sample_call(revenue=0))["is_targeted"] is False
+        assert (
+            hook._map_record(_sample_call(revenue=0), client_id="c")["is_targeted"]
+            is False
+        )
 
     def test_is_targeted_false_when_revenue_none(self):
         hook = _make_hook()
-        assert hook._map_record(_sample_call(revenue=None))["is_targeted"] is False
+        assert (
+            hook._map_record(_sample_call(revenue=None), client_id="c")["is_targeted"]
+            is False
+        )
 
     def test_date_none_when_timestamp_none(self):
         hook = _make_hook()
-        record = hook._map_record(_sample_call(timestamp=None))
+        record = hook._map_record(_sample_call(timestamp=None), client_id="c")
         assert record["call_datetime"] is None
         assert record["date"] is None
 
     def test_missing_fields_no_exception(self):
         hook = _make_hook()
-        record = hook._map_record({})
+        record = hook._map_record({}, client_id="c")
         assert record["call_datetime"] is None
         assert record["date"] is None
         assert record["object_name"] is None
@@ -115,14 +126,14 @@ class TestMapRecord:
     def test_non_numeric_revenue_no_exception(self):
         # A malformed (string) revenue must not raise; is_targeted falls to False.
         hook = _make_hook()
-        record = hook._map_record(_sample_call(revenue="lots"))
+        record = hook._map_record(_sample_call(revenue="lots"), client_id="c")
         assert record["revenue"] == "lots"
         assert record["is_targeted"] is False
 
     def test_non_str_timestamp_no_exception(self):
         # A malformed (non-str) timestamp must not raise; date falls to None.
         hook = _make_hook()
-        record = hook._map_record(_sample_call(timestamp=1234567890))
+        record = hook._map_record(_sample_call(timestamp=1234567890), client_id="c")
         assert record["call_datetime"] == 1234567890
         assert record["date"] is None
 
@@ -246,6 +257,55 @@ class TestGetCalls:
         assert result == []
         assert mock_req.call_count == 1
         mock_sleep.assert_not_called()
+
+    def test_client_id_from_auth_multi_mode(self):
+        # Multi-account mode, end-to-end: account_id selects one of two
+        # accounts; resolve_account picks its client_id, which must land in
+        # every record. No pre-populated _auth — the whole
+        # account_id -> resolution -> record chain runs for real.
+        hook = YandexRealtyHook(conn_id="yr_test", account_id="333444")
+        conn = Connection(
+            conn_id="yr_test",
+            conn_type="http",
+            password="y0__tok",
+            extra=json.dumps(
+                {
+                    "x_authorization": "partner-key",
+                    "agency_id": "417938",
+                    "accounts": [
+                        {"client_id": "111222"},
+                        {"client_id": "333444"},
+                    ],
+                }
+            ),
+        )
+        hook.get_connection = MagicMock(return_value=conn)
+
+        page0 = {"totalPages": 2, "calls": [_sample_call()]}
+        page1 = {"totalPages": 2, "calls": [_sample_call()]}
+        with patch.object(hook, "_make_request", side_effect=[page0, page1]):
+            with patch("time.sleep"):
+                result = hook.get_calls("2026-06-09", "2026-06-09")
+        assert len(result) == 2
+        # The SELECTED account's client_id (distinct from the other entry).
+        assert all(r["client_id"] == "333444" for r in result)
+
+    def test_client_id_from_auth_single_mode(self):
+        # Single-account mode: account_id is None; the top-level client_id
+        # carried by auth is still used for every record.
+        hook = YandexRealtyHook(conn_id="yr_test")
+        hook._auth = AccountAuth(
+            x_authorization="partner-key",
+            token="y0__tok",
+            client_id="999888",
+            agency_id="417938",
+        )
+        page0 = {"totalPages": 1, "calls": [_sample_call(), _sample_call()]}
+        with patch.object(hook, "_make_request", side_effect=[page0]):
+            with patch("time.sleep"):
+                result = hook.get_calls("2026-06-09", "2026-06-09")
+        assert len(result) == 2
+        assert all(r["client_id"] == "999888" for r in result)
 
     def test_total_pages_missing_returns_empty(self):
         # Documents behaviour: `totalPages` absent (or None) is treated as 0,

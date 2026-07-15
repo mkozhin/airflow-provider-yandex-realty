@@ -27,6 +27,7 @@ _PAGE_SIZE = 100
 CALL_FIELDS: tuple[str, ...] = (
     "call_datetime",
     "date",
+    "client_id",
     "object_name",
     "incoming_phone",
     "internal_phone",
@@ -145,8 +146,13 @@ class YandexRealtyHook(BaseHook):
     # Mapping
     # ------------------------------------------------------------------
 
-    def _map_record(self, raw: dict) -> dict:
-        """Map a raw API call dict to the canonical 12-field output dict."""
+    def _map_record(self, raw: dict, client_id: str) -> dict:
+        """Map a raw API call dict to the canonical 13-field output dict.
+
+        ``client_id`` is the resolved account's client id
+        (:attr:`AccountAuth.client_id`); it is placed right after ``date`` and
+        is the same raw value sent to the API as ``clientId``.
+        """
         call_datetime = raw.get("timestamp")
         # Only slice when the timestamp is actually a string; a malformed
         # (non-str) value must not abort the whole get_calls run.
@@ -161,6 +167,7 @@ class YandexRealtyHook(BaseHook):
         return {
             "call_datetime": call_datetime,
             "date": date_,
+            "client_id": client_id,
             "object_name": raw.get("objectName"),
             "incoming_phone": raw.get("incomingPhone"),
             "internal_phone": raw.get("internalPhone"),
@@ -194,13 +201,13 @@ class YandexRealtyHook(BaseHook):
             return result
 
         for raw in first.get("calls") or []:
-            result.append(self._map_record(raw))
+            result.append(self._map_record(raw, auth.client_id))
 
         for page in range(1, total_pages):
             time.sleep(_PAGE_SLEEP)
             data = self._make_request(auth, page, date_from, date_to)
             for raw in data.get("calls") or []:
-                result.append(self._map_record(raw))
+                result.append(self._map_record(raw, auth.client_id))
 
         log.info("Collected %d calls for %s — %s", len(result), date_from, date_to)
         return result
