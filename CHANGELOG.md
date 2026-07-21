@@ -1,11 +1,16 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-07-21
 
 ### Added
 - `client_id` column in the call export (both JSON and CSV), positioned right
   after `date`. Sourced from the resolved account's `AccountAuth.client_id`,
   so it works in both single- and multi-account modes.
+
+### Fixed
+- Example BigQuery + S3 DAG: `wait_duration` / `call_duration` BQ schema types
+  changed from `FLOAT` to `STRING`. The Yandex Realty API returns call durations
+  as `HH:MM:SS` strings (e.g. `"00:00:05"`), which a `FLOAT` column cannot load.
 
 ## [0.1.0] - 2026-06-30
 
