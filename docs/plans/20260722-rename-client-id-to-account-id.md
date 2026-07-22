@@ -75,23 +75,23 @@
 - Modify: `airflow_provider_yandex_realty/hooks/yandex_realty.py`
 - Modify: `tests/test_hook.py`
 
-- [ ] `hooks/yandex_realty.py:30` — в `CALL_FIELDS` заменить `"client_id"` → `"account_id"`
-- [ ] `hooks/yandex_realty.py:170` — в возвращаемом dict `_map_record` заменить ключ
+- [x] `hooks/yandex_realty.py:30` — в `CALL_FIELDS` заменить `"client_id"` → `"account_id"`
+- [x] `hooks/yandex_realty.py:170` — в возвращаемом dict `_map_record` заменить ключ
       `"client_id": client_id` → `"account_id": client_id`
-- [ ] `hooks/yandex_realty.py:149-154` — параметр `_map_record(..., client_id: str)` и
+- [x] `hooks/yandex_realty.py:149-154` — параметр `_map_record(..., client_id: str)` и
       источник `auth.client_id` (строки ~204, ~210) **оставить как есть**; поправить
       только формулировку docstring: выходная колонка теперь `account_id`
       (значение — тот же сырой `AccountAuth.client_id`)
-- [ ] `tests/test_hook.py` — обновить ассерты по **выходной** записи:
+- [x] `tests/test_hook.py` — обновить ассерты по **выходной** записи:
       `record["client_id"]` → `record["account_id"]` (~стр. 79);
       `r["client_id"]` → `r["account_id"]` в `test_client_id_from_auth_multi_mode`
       (~291) и `..._single_mode` (~308); комментарии «client_id sits right after date»
       → `account_id`. Вызовы `_map_record(..., client_id="...")` (имя параметра) **не трогать**
-- [ ] **негативный контракт**: добавить `assert "client_id" not in record` (напр. в
+- [x] **негативный контракт**: добавить `assert "client_id" not in record` (напр. в
       `test_full_record_13_fields`). Примечание: там уже есть
       `list(record.keys()) == list(CALL_FIELDS)`, так что проверка избыточна («belt &
       suspenders»); несущие негативные проверки — в JSON/CSV/BQ (Task 2, Task 3)
-- [ ] **тест сырого значения** (защита от подмены санитизированным `account_id`):
+- [x] **тест сырого значения** (защита от подмены санитизированным `account_id`):
       добавить в `TestGetCalls` случай, где селектор санитизирован, а сырой client_id
       несанитизирован. Multi-режим: `account_id="a_b_c"`, connection
       `accounts=[{"client_id": "a.b/c"}]` → сначала `assert len(result) == <N>` (защита
@@ -99,7 +99,7 @@
       ~стр. 289), затем `all(r["account_id"] == "a.b/c" for r in result)` — сырое
       значение, **не** `a_b_c`. Так тест ловит ошибочную реализацию через
       `self.account_id` вместо `auth.client_id`
-- [ ] прогнать `pytest tests/test_hook.py` — должно быть зелёным перед следующей задачей
+- [x] прогнать `pytest tests/test_hook.py` — должно быть зелёным перед следующей задачей
 
 ### Task 2: Обновить тесты оператора
 

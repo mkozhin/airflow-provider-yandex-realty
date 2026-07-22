@@ -75,8 +75,11 @@ class TestMapRecord:
         assert list(record.keys()) == list(CALL_FIELDS)
         assert record["call_datetime"] == "2026-06-09T10:00:00+03:00"
         assert record["date"] == "2026-06-09"
-        # client_id sits right after date (order already pinned by CALL_FIELDS).
-        assert record["client_id"] == "103575674"
+        # account_id sits right after date (order already pinned by CALL_FIELDS).
+        assert record["account_id"] == "103575674"
+        # Old export column name must be gone (belt & suspenders — key order is
+        # already pinned by ``list(record.keys()) == list(CALL_FIELDS)`` above).
+        assert "client_id" not in record
         assert record["object_name"] == "ЖК Пример"
         assert record["incoming_phone"] == "+79001234567"
         assert record["internal_phone"] == "+74951234567"
@@ -287,8 +290,41 @@ class TestGetCalls:
             with patch("time.sleep"):
                 result = hook.get_calls("2026-06-09", "2026-06-09")
         assert len(result) == 2
-        # The SELECTED account's client_id (distinct from the other entry).
-        assert all(r["client_id"] == "333444" for r in result)
+        # The SELECTED account's client_id (distinct from the other entry),
+        # exported under the ``account_id`` column.
+        assert all(r["account_id"] == "333444" for r in result)
+
+    def test_account_id_export_value_is_raw_unsanitized(self):
+        # Guards against exporting ``self.account_id`` (the sanitized selector)
+        # instead of the raw ``AccountAuth.client_id``. The selector "a_b_c"
+        # matches the account whose raw client_id "a.b/c" sanitizes to "a_b_c"
+        # (accounts.py replaces [^\w-] with "_"); the exported value must stay
+        # the raw "a.b/c", not the sanitized selector.
+        hook = YandexRealtyHook(conn_id="yr_test", account_id="a_b_c")
+        conn = Connection(
+            conn_id="yr_test",
+            conn_type="http",
+            password="y0__tok",
+            extra=json.dumps(
+                {
+                    "x_authorization": "partner-key",
+                    "agency_id": "417938",
+                    "accounts": [
+                        {"client_id": "a.b/c"},
+                    ],
+                }
+            ),
+        )
+        hook.get_connection = MagicMock(return_value=conn)
+
+        page0 = {"totalPages": 2, "calls": [_sample_call()]}
+        page1 = {"totalPages": 2, "calls": [_sample_call()]}
+        with patch.object(hook, "_make_request", side_effect=[page0, page1]):
+            with patch("time.sleep"):
+                result = hook.get_calls("2026-06-09", "2026-06-09")
+        assert len(result) == 2
+        # Raw client_id, NOT the sanitized selector "a_b_c".
+        assert all(r["account_id"] == "a.b/c" for r in result)
 
     def test_client_id_from_auth_single_mode(self):
         # Single-account mode: account_id is None; the top-level client_id
@@ -305,7 +341,7 @@ class TestGetCalls:
             with patch("time.sleep"):
                 result = hook.get_calls("2026-06-09", "2026-06-09")
         assert len(result) == 2
-        assert all(r["client_id"] == "999888" for r in result)
+        assert all(r["account_id"] == "999888" for r in result)
 
     def test_total_pages_missing_returns_empty(self):
         # Documents behaviour: `totalPages` absent (or None) is treated as 0,

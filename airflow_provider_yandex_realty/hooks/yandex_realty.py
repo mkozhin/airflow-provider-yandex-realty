@@ -27,7 +27,7 @@ _PAGE_SIZE = 100
 CALL_FIELDS: tuple[str, ...] = (
     "call_datetime",
     "date",
-    "client_id",
+    "account_id",
     "object_name",
     "incoming_phone",
     "internal_phone",
@@ -150,8 +150,9 @@ class YandexRealtyHook(BaseHook):
         """Map a raw API call dict to the canonical 13-field output dict.
 
         ``client_id`` is the resolved account's client id
-        (:attr:`AccountAuth.client_id`); it is placed right after ``date`` and
-        is the same raw value sent to the API as ``clientId``.
+        (:attr:`AccountAuth.client_id`); it is exported under the ``account_id``
+        column (placed right after ``date``) and is the same raw value sent to
+        the API as ``clientId``.
         """
         call_datetime = raw.get("timestamp")
         # Only slice when the timestamp is actually a string; a malformed
@@ -167,7 +168,7 @@ class YandexRealtyHook(BaseHook):
         return {
             "call_datetime": call_datetime,
             "date": date_,
-            "client_id": client_id,
+            "account_id": client_id,
             "object_name": raw.get("objectName"),
             "incoming_phone": raw.get("incomingPhone"),
             "internal_phone": raw.get("internalPhone"),
