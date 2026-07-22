@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **BREAKING**: renamed the export column `client_id` → `account_id` (both JSON
+  and CSV), for field-name uniformity across providers (avito and others). Only
+  the column name changes; the value is unchanged (still the resolved
+  `AccountAuth.client_id`) and it stays at position 3, right after `date`.
+  Migration: consumers must rename the column in their target-table schema
+  (e.g. BigQuery) from `client_id` to `account_id`; otherwise loading new files
+  will not match the old schema. Historical files exported by 0.2.0 still
+  contain the old column name `client_id`.
+
 ## [0.2.0] - 2026-07-21
 
 ### Added

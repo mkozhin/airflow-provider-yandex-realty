@@ -129,23 +129,23 @@
 - Modify: `tests/test_example_dag_multi_account.py`
 - Modify: `CHANGELOG.md`
 
-- [ ] `README.md:119` — в списке колонок выгрузки `client_id` → `account_id`
-- [ ] `CONTEXT.md:58` — «Поле `client_id` стоит сразу после `date`» → `account_id`;
+- [x] `README.md:119` — в списке колонок выгрузки `client_id` → `account_id`
+- [x] `CONTEXT.md:58` — «Поле `client_id` стоит сразу после `date`» → `account_id`;
       пояснение «значение — резолвленный `AccountAuth.client_id`» сохранить
-- [ ] `examples/bq_and_s3_multi_account_dag.py:78` — BQ-схема:
+- [x] `examples/bq_and_s3_multi_account_dag.py:78` — BQ-схема:
       `{"name": "client_id", "type": "STRING", "mode": "NULLABLE"}` → `{"name": "account_id", ...}`
-- [ ] `tests/test_example_dag_multi_account.py:124` — поправить комментарий; ассерт
+- [x] `tests/test_example_dag_multi_account.py:124` — поправить комментарий; ассерт
       `== list(CALL_FIELDS) + ["snapshot_ts"]` остаётся (обновится сам)
-- [ ] **независимый ассерт имени колонки** в `test_bq_schema_has_14_fields` (или новый
+- [x] **независимый ассерт имени колонки** в `test_bq_schema_has_14_fields` (или новый
       тест): `[f["name"] for f in mod.BQ_SCHEMA][2] == "account_id"` (позиция 3, после
       `date`) и `"client_id" not in {f["name"] for f in mod.BQ_SCHEMA}` — фиксирует
       публичное имя независимо от `CALL_FIELDS`
-- [ ] `CHANGELOG.md` — добавить секцию `## [Unreleased]` с `### Changed`, пометить
+- [x] `CHANGELOG.md` — добавить секцию `## [Unreleased]` с `### Changed`, пометить
       **BREAKING**: renamed export column `client_id` → `account_id` (единообразие имён
       полей во всех провайдерах). Указать миграционные последствия: потребителям нужно
       переименовать колонку в схеме целевой таблицы (напр. BigQuery); исторические файлы
       0.2.0 содержат старое имя `client_id`. Запись 0.2.0 **не трогать**
-- [ ] прогнать `pytest tests/test_example_dag_multi_account.py` — зелёное
+- [x] прогнать `pytest tests/test_example_dag_multi_account.py` — зелёное
 
 ### Task 4: Verify acceptance criteria
 - [ ] прогнать полный набор: `pytest`

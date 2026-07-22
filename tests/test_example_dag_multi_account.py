@@ -121,8 +121,13 @@ class TestMultiAccountDagImport:
 
         mod = _import_dag_module([])
         assert len(mod.BQ_SCHEMA) == 14
-        # Names and order pinned: verifies client_id presence/position too.
+        # Names and order pinned: verifies account_id presence/position too.
         assert [f["name"] for f in mod.BQ_SCHEMA] == list(CALL_FIELDS) + ["snapshot_ts"]
+        # Public column name pinned independently of CALL_FIELDS: the export
+        # column is account_id (position 3, right after date), not client_id.
+        bq_names = [f["name"] for f in mod.BQ_SCHEMA]
+        assert bq_names[2] == "account_id"
+        assert "client_id" not in set(bq_names)
 
     def test_bq_schema_includes_snapshot_ts(self):
         """BQ_SCHEMA must include the snapshot_ts column for historical accumulation."""

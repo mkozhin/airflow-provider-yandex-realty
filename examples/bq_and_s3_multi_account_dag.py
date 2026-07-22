@@ -75,7 +75,7 @@ from airflow_provider_yandex_realty.operators.calls import YandexRealtyCallsOper
 BQ_SCHEMA = [
     {"name": "call_datetime",   "type": "STRING",  "mode": "NULLABLE"},
     {"name": "date",            "type": "DATE",    "mode": "NULLABLE"},
-    {"name": "client_id",       "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "account_id",      "type": "STRING",  "mode": "NULLABLE"},
     {"name": "object_name",     "type": "STRING",  "mode": "NULLABLE"},
     {"name": "incoming_phone",  "type": "STRING",  "mode": "NULLABLE"},
     {"name": "internal_phone",  "type": "STRING",  "mode": "NULLABLE"},

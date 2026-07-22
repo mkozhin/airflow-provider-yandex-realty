@@ -55,7 +55,7 @@ Lazy-кэш: `self._auth` инициализируется `None` в `__init__`,
 - `YandexRealtyHook._map_record` — ключи возвращаемого dict следуют этому порядку
 - `YandexRealtyCallsOperator._CSV_FIELDS = list(CALL_FIELDS)` — порядок колонок CSV
 
-Поле `client_id` стоит сразу после `date` (позиция 3). Значение — `client_id` резолвленного аккаунта (`AccountAuth.client_id`): в multi-режиме — выбранного `_AccountEntry`, в single-режиме — верхнеуровневого `extra.client_id`. Попадает и в JSON, и в CSV (в отличие от JSON-only `snapshot_ts`).
+Поле `account_id` стоит сразу после `date` (позиция 3). Значение — `client_id` резолвленного аккаунта (`AccountAuth.client_id`): в multi-режиме — выбранного `_AccountEntry`, в single-режиме — верхнеуровневого `extra.client_id`. Попадает и в JSON, и в CSV (в отличие от JSON-only `snapshot_ts`).
 
 ## Id sanitisation rule
 `re.sub(r"[^\w-]", "_", raw_id)` — любой символ вне `[A-Za-z0-9_-]` заменяется на `_`.

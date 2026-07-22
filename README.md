@@ -116,7 +116,7 @@ For a full multi-account example (collect → GCS → BigQuery + S3), see
 - **JSON** — newline-delimited JSON (NDJSON): one JSON object per line.
 - **CSV** — a header row plus one row per call, all fields quoted.
 - **Columns** — the 13 canonical `CALL_FIELDS`: `call_datetime`, `date`,
-  `client_id`, `object_name`, `incoming_phone`, `internal_phone`,
+  `account_id`, `object_name`, `incoming_phone`, `internal_phone`,
   `wait_duration`, `call_duration`, `revenue`, `object_type`,
   `campaign_tariff`, `client_tariff`, `is_targeted`.
 - **`snapshot_ts`** — added to each record only when `add_snapshot_ts=True`, and
