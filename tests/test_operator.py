@@ -43,7 +43,7 @@ def _make_record(date: str, revenue: int = 100) -> dict:
     return {
         "call_datetime": f"{date}T10:00:00",
         "date": date,
-        "client_id": "client-xyz",
+        "account_id": "client-xyz",
         "object_name": "Object A",
         "incoming_phone": "+70000000001",
         "internal_phone": "+70000000002",
@@ -102,10 +102,11 @@ def test_operator_file_contents_json(tmp_path):
     assert first["date"] == "2026-06-01"
     assert first["revenue"] == 0
     assert first["is_targeted"] is False
-    # client_id is present and positioned right after date.
-    assert first["client_id"] == "client-xyz"
+    # account_id is present and positioned right after date.
+    assert first["account_id"] == "client-xyz"
+    assert "client_id" not in first
     keys = list(first.keys())
-    assert keys[keys.index("date") + 1] == "client_id"
+    assert keys[keys.index("date") + 1] == "account_id"
     second = json.loads(lines[1])
     assert second["is_targeted"] is True
 
@@ -125,10 +126,11 @@ def test_operator_csv_output(tmp_path):
     assert len(rows) == 1
     assert rows[0]["date"] == "2026-06-01"
     assert rows[0]["revenue"] == "42"
-    assert rows[0]["client_id"] == "client-xyz"
+    assert rows[0]["account_id"] == "client-xyz"
+    assert "client_id" not in reader.fieldnames
     assert reader.fieldnames == _CSV_FIELDS
-    # client_id column sits immediately after date.
-    assert reader.fieldnames[reader.fieldnames.index("date") + 1] == "client_id"
+    # account_id column sits immediately after date.
+    assert reader.fieldnames[reader.fieldnames.index("date") + 1] == "account_id"
 
 
 def test_operator_invalid_format():
@@ -209,9 +211,9 @@ def test_snapshot_ts_added_to_json(tmp_path):
     for line in lines:
         parsed = json.loads(line)
         assert parsed["snapshot_ts"] == "2026-06-01T12:00:00"
-        # client_id sits at position 3 (right after date); snapshot_ts is last.
+        # account_id sits at position 3 (right after date); snapshot_ts is last.
         keys = list(parsed.keys())
-        assert keys[keys.index("date") + 1] == "client_id"
+        assert keys[keys.index("date") + 1] == "account_id"
         assert keys[-1] == "snapshot_ts"
     assert result[0]["snapshot_ts"] == "2026-06-01T12:00:00"
 
@@ -240,9 +242,9 @@ def test_snapshot_ts_not_added_to_csv(tmp_path):
         reader = csv.DictReader(f)
         rows = list(reader)
     assert "snapshot_ts" not in reader.fieldnames
-    # client_id IS carried in CSV even though snapshot_ts is not.
-    assert "client_id" in reader.fieldnames
-    assert rows[0]["client_id"] == "client-xyz"
+    # account_id IS carried in CSV even though snapshot_ts is not.
+    assert "account_id" in reader.fieldnames
+    assert rows[0]["account_id"] == "client-xyz"
     assert reader.fieldnames == _CSV_FIELDS
     assert len(rows) == 1
     # result still reports snapshot_ts even though the CSV does not carry it

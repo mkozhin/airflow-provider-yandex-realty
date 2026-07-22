@@ -106,19 +106,19 @@
 **Files:**
 - Modify: `tests/test_operator.py`
 
-- [ ] хелпер `_make_record` (стр. 46): `"client_id": "client-xyz"` → `"account_id": "client-xyz"`
-- [ ] ассерты JSON-вывода: `first["client_id"]` → `first["account_id"]`; проверки позиции
+- [x] хелпер `_make_record` (стр. 46): `"client_id": "client-xyz"` → `"account_id": "client-xyz"`
+- [x] ассерты JSON-вывода: `first["client_id"]` → `first["account_id"]`; проверки позиции
       после `date` (~стр. 105-108) — ключ `"client_id"` → `"account_id"`
-- [ ] ассерты CSV-вывода: `reader.fieldnames` проверки (~стр. 128, 131) и блоки
+- [x] ассерты CSV-вывода: `reader.fieldnames` проверки (~стр. 128, 131) и блоки
       ~212-214, ~243-245 — `"client_id"` → `"account_id"`
-- [ ] в тех же блоках обновить поясняющие комментарии, описывающие **выходную**
+- [x] в тех же блоках обновить поясняющие комментарии, описывающие **выходную**
       колонку (~стр. 105, 130, 212, 243: «client_id is present…», «client_id column
       sits immediately after date») → `account_id`
-- [ ] вызов `_map_record(raw_call, client_id="client-xyz")` (стр. 267) — имя параметра,
+- [x] вызов `_map_record(raw_call, client_id="client-xyz")` (стр. 267) — имя параметра,
       **оставить** `client_id`
-- [ ] **негативный контракт**: добавить `assert "client_id" not in first` (JSON) и
+- [x] **негативный контракт**: добавить `assert "client_id" not in first` (JSON) и
       `assert "client_id" not in reader.fieldnames` (CSV) — старой колонки быть не должно
-- [ ] прогнать `pytest tests/test_operator.py` — зелёное перед следующей задачей
+- [x] прогнать `pytest tests/test_operator.py` — зелёное перед следующей задачей
 
 ### Task 3: Обновить документацию, пример DAG и CHANGELOG
 
