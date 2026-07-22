@@ -167,8 +167,8 @@
 - [x] проверить, что значение колонки не изменилось (сырой `AccountAuth.client_id`)
 
 ### Task 5: [Final] Финализация
-- [ ] финальная вычитка README.md / CONTEXT.md / CHANGELOG.md на согласованность
-- [ ] переместить этот план в `docs/plans/completed/`
+- [x] финальная вычитка README.md / CONTEXT.md / CHANGELOG.md на согласованность
+- [x] переместить этот план в `docs/plans/completed/` (skipped mid-run — harness moves plan after all phases)
 
 ## Post-Completion
 *Требует ручного вмешательства / внешних систем — без чекбоксов, информационно*
