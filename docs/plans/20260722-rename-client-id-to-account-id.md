@@ -148,8 +148,8 @@
 - [x] прогнать `pytest tests/test_example_dag_multi_account.py` — зелёное
 
 ### Task 4: Verify acceptance criteria
-- [ ] прогнать полный набор: `pytest`
-- [ ] аудит остаточных вхождений (ограничить область — не заходить в `.venv`/`build`/`dist`):
+- [x] прогнать полный набор: `pytest`
+- [x] аудит остаточных вхождений (ограничить область — не заходить в `.venv`/`build`/`dist`):
       `rg -n 'client_id' airflow_provider_yandex_realty tests examples` и отдельно по докам
       `rg -n 'client_id' README.md CONTEXT.md CHANGELOG.md docs/plans`.
       Убедиться, что оставшиеся вхождения только input-side и намеренно сохранённые;
@@ -163,8 +163,8 @@
         описывают `client_id`-источник, втекающий в выходную колонку; **оставляем**
       - вызовы `_map_record(..., client_id="...")` в тестах (имя параметра)
       - `docs/plans/completed/*` и запись 0.2.0 в CHANGELOG
-- [ ] проверить, что `account_id` присутствует в JSON и CSV на позиции сразу после `date`
-- [ ] проверить, что значение колонки не изменилось (сырой `AccountAuth.client_id`)
+- [x] проверить, что `account_id` присутствует в JSON и CSV на позиции сразу после `date`
+- [x] проверить, что значение колонки не изменилось (сырой `AccountAuth.client_id`)
 
 ### Task 5: [Final] Финализация
 - [ ] финальная вычитка README.md / CONTEXT.md / CHANGELOG.md на согласованность
