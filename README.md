@@ -1,7 +1,7 @@
 # airflow-provider-yandex-realty
 
-Apache Airflow provider for the Yandex Realty Partner API — collect call statistics from
-Яндекс Недвижимость.
+Apache Airflow provider for the [Yandex Realty Partner API](https://yandex.ru/support/realty-partner/ru/api-calls) —
+collect call statistics from Яндекс Недвижимость.
 
 ---
 
