@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `complaint_status` and `complaint_refund_amount` columns in the call export
+  (both JSON and CSV), sourced from the API's optional `complaint` object
+  (`complaint.status`, `complaint.refundAmount`). For a call without a
+  complaint both columns are `null` in JSON and empty in CSV.
+
+### Compatibility
+- The new columns sit right before `is_targeted`, so `is_targeted` moves from
+  position 13 to 15. If you load the export into external storage (e.g.
+  BigQuery), update the target table schema, otherwise loading may break.
+
 ## [0.2.1] - 2026-07-22
 
 ### Changed

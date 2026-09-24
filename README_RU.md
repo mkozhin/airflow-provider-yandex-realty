@@ -115,10 +115,15 @@ for account in list_accounts("yandex_realty_default"):
   значения не могут выйти за пределы `base_dir`. `ext` — это `json` или `csv`.
 - **JSON** — построчный JSON (NDJSON): один JSON-объект на строку.
 - **CSV** — строка заголовка плюс по строке на звонок, все поля в кавычках.
-- **Колонки** — 13 канонических `CALL_FIELDS`: `call_datetime`, `date`,
+- **Колонки** — 15 канонических `CALL_FIELDS`: `call_datetime`, `date`,
   `account_id`, `object_name`, `incoming_phone`, `internal_phone`,
   `wait_duration`, `call_duration`, `revenue`, `object_type`,
-  `campaign_tariff`, `client_tariff`, `is_targeted`.
+  `campaign_tariff`, `client_tariff`, `complaint_status`,
+  `complaint_refund_amount`, `is_targeted`.
+- **Колонки жалобы** — `complaint_status` (`accepted` / `rejected` /
+  `in_review`) и `complaint_refund_amount` (сумма возврата в рублях, есть у
+  жалоб в статусе `accepted`) берутся из необязательного объекта `complaint` в
+  ответе API. Для звонка без жалобы обе колонки — `null` в JSON и пустые в CSV.
 - **`snapshot_ts`** — добавляется в каждую запись только при `add_snapshot_ts=True`
   и **только в JSON-выгрузку**; в схеме CSV колонка `snapshot_ts` не появляется.
 

@@ -4,7 +4,7 @@
 
 | Term | Definition |
 |---|---|
-| **Call** (звонок) | Единичная запись о звонке, возвращаемая партнёрским API Яндекс Недвижимости (`/2.0/publicPartner/calls`). Канонический вид: 13-польный dict, произведённый `YandexRealtyHook._map_record`. |
+| **Call** (звонок) | Единичная запись о звонке, возвращаемая партнёрским API Яндекс Недвижимости (`/2.0/publicPartner/calls`). Канонический вид: 15-польный dict, произведённый `YandexRealtyHook._map_record`. |
 | **Account / Cabinet** (кабинет) | Рекламный кабинет Яндекс Недвижимости с уникальным `client_id` и OAuth-токеном. Публичная идентичность: `Account(id)` — только санитизированный строковый id, без секретов. |
 | **Partner Key** (`x_authorization`) | Партнёрский ключ Яндекс Недвижимости. Общий для всех партнёрских клиентов Яндекса, статичный. Хранится в `extra.x_authorization`. Передаётся в заголовке `X-Authorization`. |
 | **OAuth Token** (`token`) | Токен авторизации. Один на коннекшен (не per-account). Хранится в `conn.password` — настоящий секрет. Передаётся в заголовке `Authorization: OAuth {token}`. Хранится **без префикса** `OAuth ` — код добавляет его при запросе. |
@@ -13,6 +13,7 @@
 | **single-form** | `extra` с верхнеуровневым `client_id` и без ключа `accounts`. `conn.login` не используется. |
 | **multi-form** | `extra` с массивом `accounts`. Каждая запись содержит только `client_id` — все остальные параметры общие на уровне коннекшена. |
 | **is_targeted** | Признак целевого звонка: `revenue is not None and revenue > 0`. Вычисляемое поле, не приходит от API. |
+| **complaint_status / complaint_refund_amount** | Поля жалобы по звонку: `complaint.status` (`accepted` / `rejected` / `in_review`) и `complaint.refundAmount` (сумма возврата в рублях, только для `accepted`) из необязательного объекта `complaint` ответа API. Плоские колонки сразу после `client_tariff`, перед `is_targeted`. Если `complaint` отсутствует, равен `null` или не является объектом — обе колонки `None`. На `is_targeted` не влияют. |
 | **snapshot_ts** | Метка времени выгрузки данных (`dag_run.start_date`). Добавляется в JSON-записи при `add_snapshot_ts=True`. Категория — метаданные пайплайна, не время события. Формат: naive-UTC `YYYY-MM-DDTHH:MM:SS` (аналогично avito/cian). |
 
 ## Key seams (architectural boundaries)
@@ -51,7 +52,7 @@ Lazy-кэш: `self._auth` инициализируется `None` в `__init__`,
 Получает `auth` явно от `get_calls`. Чистая HTTP-функция: не читает Connection, не знает о кэше. Тестируется изолированно с любым `AccountAuth`.
 
 ### `CALL_FIELDS: tuple[str, ...]`
-Модульная константа в `hooks/yandex_realty.py`. Канонический упорядоченный список 13 полей записи звонка. Единственный источник правды:
+Модульная константа в `hooks/yandex_realty.py`. Канонический упорядоченный список 15 полей записи звонка. Единственный источник правды:
 - `YandexRealtyHook._map_record` — ключи возвращаемого dict следуют этому порядку
 - `YandexRealtyCallsOperator._CSV_FIELDS = list(CALL_FIELDS)` — порядок колонок CSV
 

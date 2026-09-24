@@ -115,10 +115,15 @@ For a full multi-account example (collect → GCS → BigQuery + S3), see
   escape `base_dir`. `ext` is `json` or `csv`.
 - **JSON** — newline-delimited JSON (NDJSON): one JSON object per line.
 - **CSV** — a header row plus one row per call, all fields quoted.
-- **Columns** — the 13 canonical `CALL_FIELDS`: `call_datetime`, `date`,
+- **Columns** — the 15 canonical `CALL_FIELDS`: `call_datetime`, `date`,
   `account_id`, `object_name`, `incoming_phone`, `internal_phone`,
   `wait_duration`, `call_duration`, `revenue`, `object_type`,
-  `campaign_tariff`, `client_tariff`, `is_targeted`.
+  `campaign_tariff`, `client_tariff`, `complaint_status`,
+  `complaint_refund_amount`, `is_targeted`.
+- **Complaint columns** — `complaint_status` (`accepted` / `rejected` /
+  `in_review`) and `complaint_refund_amount` (refund in rubles, present for
+  `accepted` complaints) come from the API's optional `complaint` object. For a
+  call without a complaint both are `null` in JSON and empty in CSV.
 - **`snapshot_ts`** — added to each record only when `add_snapshot_ts=True`, and
   **only in JSON output**; the CSV schema never gains a `snapshot_ts` column.
 

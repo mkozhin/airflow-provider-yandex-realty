@@ -162,24 +162,24 @@
 - [x] run full test suite: `pytest`
 
 ### Task 4: [Final] Update documentation
-- [ ] `README.md` / `README_RU.md`: раздел Output — 15 колонок, новые поля в
+- [x] `README.md` / `README_RU.md`: раздел Output — 15 колонок, новые поля в
       списке между `client_tariff` и `is_targeted`; кратко описать
       `complaint_status` / `complaint_refund_amount` (при отсутствии жалобы —
       `null` в JSON, пустое значение в CSV)
-- [ ] `CONTEXT.md`: 15-польный dict в термине Call; seam `CALL_FIELDS` —
+- [x] `CONTEXT.md`: 15-польный dict в термине Call; seam `CALL_FIELDS` —
       15 полей; строка-термин про complaint-поля
-- [ ] `CHANGELOG.md`: секция `## [Unreleased]` (если уже есть — дописать в
+- [x] `CHANGELOG.md`: секция `## [Unreleased]` (если уже есть — дописать в
       неё) — `### Added` (две колонки, JSON и CSV) и `### Compatibility`:
       колонки стоят перед `is_targeted`, `is_targeted` сдвигается с позиции 13
       на 15; тем, кто грузит выгрузку во внешние хранилища (например,
       BigQuery), нужно обновить схему целевой таблицы, иначе загрузка может
       сломаться. Способ миграции не расписывать
-- [ ] grep на устаревшие «13»/«14» как число полей только по
+- [x] grep на устаревшие «13»/«14» как число полей только по
       `airflow_provider_yandex_realty/`, `tests/`, `examples/`, `README.md`,
       `README_RU.md`, `CONTEXT.md` — ожидаемо пусто. `CHANGELOG.md` и
       `docs/plans/` в поиск не входят: запись Compatibility законно говорит
       «с позиции 13 на 15», и её не переписывать
-- [ ] move this plan to `docs/plans/completed/`
+- [x] move this plan to `docs/plans/completed/` (skipped - the harness moves the plan after all phases finish)
 
 ## Post-Completion
 *Items requiring manual intervention or external systems - no checkboxes, informational only*
