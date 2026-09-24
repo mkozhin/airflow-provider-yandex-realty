@@ -142,24 +142,24 @@
 **Files:**
 - Modify: `tests/test_operator.py`
 
-- [ ] расширить `_make_record` параметрами `complaint_status=None`,
+- [x] расширить `_make_record` параметрами `complaint_status=None`,
       `complaint_refund_amount=None` (ключи после `client_tariff`, перед
       `is_targeted`)
-- [ ] тест: `list(_make_record(...).keys()) == list(CALL_FIELDS)` — хелпер
+- [x] тест: `list(_make_record(...).keys()) == list(CALL_FIELDS)` — хелпер
       синхронен со схемой
-- [ ] тест: JSON-запись содержит `complaint_status` / `complaint_refund_amount`
+- [x] тест: JSON-запись содержит `complaint_status` / `complaint_refund_amount`
       со значениями из API; для звонка без жалобы — `null`
-- [ ] тест: CSV-заголовок содержит обе колонки перед `is_targeted`; строка без
+- [x] тест: CSV-заголовок содержит обе колонки перед `is_targeted`; строка без
       жалобы (запись с явными `None`) — пустые значения в обеих колонках
-- [ ] проверить, что `test_csv_header_matches_mapped_record_keys` проходит без
+- [x] проверить, что `test_csv_header_matches_mapped_record_keys` проходит без
       изменений (схема выводится из `CALL_FIELDS`)
-- [ ] run tests - must pass before next task
+- [x] run tests - must pass before next task
 
 ### Task 3: Verify acceptance criteria
-- [ ] verify all requirements from Overview are implemented
-- [ ] verify edge cases are handled (нет жалобы / битый `complaint`)
-- [ ] verify `is_targeted` и работа с `agencyId` не изменены
-- [ ] run full test suite: `pytest`
+- [x] verify all requirements from Overview are implemented
+- [x] verify edge cases are handled (нет жалобы / битый `complaint`)
+- [x] verify `is_targeted` и работа с `agencyId` не изменены
+- [x] run full test suite: `pytest`
 
 ### Task 4: [Final] Update documentation
 - [ ] `README.md` / `README_RU.md`: раздел Output — 15 колонок, новые поля в

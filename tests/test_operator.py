@@ -39,7 +39,12 @@ def _make_context(run_id: str = "manual__2026-06-01T00:00:00+00:00") -> dict:
     }
 
 
-def _make_record(date: str, revenue: int = 100) -> dict:
+def _make_record(
+    date: str,
+    revenue: int = 100,
+    complaint_status: str | None = None,
+    complaint_refund_amount: int | None = None,
+) -> dict:
     return {
         "call_datetime": f"{date}T10:00:00",
         "date": date,
@@ -53,6 +58,8 @@ def _make_record(date: str, revenue: int = 100) -> dict:
         "object_type": "SELL",
         "campaign_tariff": "MAXIMUM",
         "client_tariff": "EXTENDED",
+        "complaint_status": complaint_status,
+        "complaint_refund_amount": complaint_refund_amount,
         "is_targeted": revenue > 0,
     }
 
@@ -60,6 +67,10 @@ def _make_record(date: str, revenue: int = 100) -> dict:
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
+
+def test_make_record_keys_match_call_fields():
+    assert list(_make_record("2026-06-01").keys()) == list(CALL_FIELDS)
 
 
 def test_operator_execute_multi_day(tmp_path):
@@ -277,3 +288,46 @@ def test_csv_header_matches_mapped_record_keys(tmp_path):
         list(reader)
     assert reader.fieldnames == list(mapped.keys())
     assert "snapshot_ts" not in reader.fieldnames
+
+
+def test_operator_json_complaint_fields(tmp_path):
+    op = _make_operator(base_dir=str(tmp_path), output_format="json")
+    records = [
+        _make_record("2026-06-01", complaint_status="accepted", complaint_refund_amount=350),
+        _make_record("2026-06-01"),
+    ]
+
+    with patch.object(YandexRealtyHook, "get_calls", return_value=records):
+        result = op.execute(_make_context())
+
+    lines = open(result[0]["path"], encoding="utf-8").read().splitlines()
+    with_complaint = json.loads(lines[0])
+    assert with_complaint["complaint_status"] == "accepted"
+    assert with_complaint["complaint_refund_amount"] == 350
+    # A call without a complaint carries null in both columns.
+    without_complaint = json.loads(lines[1])
+    assert without_complaint["complaint_status"] is None
+    assert without_complaint["complaint_refund_amount"] is None
+
+
+def test_operator_csv_complaint_fields(tmp_path):
+    op = _make_operator(base_dir=str(tmp_path), output_format="csv")
+    records = [
+        _make_record("2026-06-01", complaint_status="accepted", complaint_refund_amount=350),
+        _make_record("2026-06-01"),
+    ]
+
+    with patch.object(YandexRealtyHook, "get_calls", return_value=records):
+        result = op.execute(_make_context())
+
+    with open(result[0]["path"], encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        rows = list(reader)
+    fieldnames = reader.fieldnames
+    # Both complaint columns sit right before is_targeted, which stays last.
+    assert fieldnames[-3:] == ["complaint_status", "complaint_refund_amount", "is_targeted"]
+    assert rows[0]["complaint_status"] == "accepted"
+    assert rows[0]["complaint_refund_amount"] == "350"
+    # A call without a complaint (explicit None values) writes empty cells.
+    assert rows[1]["complaint_status"] == ""
+    assert rows[1]["complaint_refund_amount"] == ""
