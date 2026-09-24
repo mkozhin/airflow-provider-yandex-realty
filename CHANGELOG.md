@@ -1,12 +1,16 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0] - 2026-09-24
 
 ### Added
 - `complaint_status` and `complaint_refund_amount` columns in the call export
   (both JSON and CSV), sourced from the API's optional `complaint` object
-  (`complaint.status`, `complaint.refundAmount`). For a call without a
-  complaint both columns are `null` in JSON and empty in CSV.
+  (`complaint.status`, `complaint.refundAmount`) and passed through as
+  returned. When `complaint` is absent or is not an object, both columns are
+  `null` in JSON and empty in CSV.
+- Example BigQuery + S3 DAG: `BQ_SCHEMA` includes both new columns
+  (`complaint_status` `STRING`, `complaint_refund_amount` `FLOAT`, both
+  `NULLABLE`).
 
 ### Compatibility
 - The new columns sit right before `is_targeted`, so `is_targeted` moves from
