@@ -13,7 +13,7 @@
 | **single-form** | `extra` с верхнеуровневым `client_id` и без ключа `accounts`. `conn.login` не используется. |
 | **multi-form** | `extra` с массивом `accounts`. Каждая запись содержит только `client_id` — все остальные параметры общие на уровне коннекшена. |
 | **is_targeted** | Признак целевого звонка: `revenue is not None and revenue > 0`. Вычисляемое поле, не приходит от API. |
-| **complaint_status / complaint_refund_amount** | Поля жалобы по звонку: `complaint.status` (`accepted` / `rejected` / `in_review`) и `complaint.refundAmount` (сумма возврата в рублях, только для `accepted`) из необязательного объекта `complaint` ответа API. Плоские колонки сразу после `client_tariff`, перед `is_targeted`. Если `complaint` отсутствует, равен `null` или не является объектом — обе колонки `None`. На `is_targeted` не влияют. |
+| **complaint_status / complaint_refund_amount** | Поля жалобы по звонку: `complaint.status` (`accepted` / `rejected` / `in_review`) и `complaint.refundAmount` (сумма возврата в рублях; API передаёт её для жалоб в статусе `accepted`) из необязательного объекта `complaint` ответа API. Плоские колонки сразу после `client_tariff`, перед `is_targeted`. Если `complaint` отсутствует, равен `null` или не является объектом — обе колонки `None`. На `is_targeted` не влияют. |
 | **snapshot_ts** | Метка времени выгрузки данных (`dag_run.start_date`). Добавляется в JSON-записи при `add_snapshot_ts=True`. Категория — метаданные пайплайна, не время события. Формат: naive-UTC `YYYY-MM-DDTHH:MM:SS` (аналогично avito/cian). |
 
 ## Key seams (architectural boundaries)
@@ -75,3 +75,4 @@ OAuth-токен хранится в `conn.password` **без префикса**
 | `resolve_account` | raise `AirflowException` при отсутствии аккаунта или обязательных полей |
 | `parse_connection` | никогда не бросает; логирует WARNING на битые/пропущенные записи |
 | `_make_request` | raise `AirflowException` на все не-2xx и сетевые ошибки |
+| `_map_record` | никогда не бросает на битых полях записи: не-str `timestamp` → `date` None, не-число `revenue` → `is_targeted` False, отсутствующий/не-dict `complaint` → обе complaint-колонки None |

@@ -170,12 +170,8 @@ class YandexRealtyHook(BaseHook):
         # ``complaint`` is present only for calls with a complaint; a missing,
         # null or non-dict value yields None in both complaint columns.
         complaint = raw.get("complaint")
-        if isinstance(complaint, dict):
-            complaint_status = complaint.get("status")
-            complaint_refund_amount = complaint.get("refundAmount")
-        else:
-            complaint_status = None
-            complaint_refund_amount = None
+        if not isinstance(complaint, dict):
+            complaint = {}
         return {
             "call_datetime": call_datetime,
             "date": date_,
@@ -189,8 +185,8 @@ class YandexRealtyHook(BaseHook):
             "object_type": raw.get("objectType"),
             "campaign_tariff": raw.get("campaignTariff"),
             "client_tariff": raw.get("clientTariff"),
-            "complaint_status": complaint_status,
-            "complaint_refund_amount": complaint_refund_amount,
+            "complaint_status": complaint.get("status"),
+            "complaint_refund_amount": complaint.get("refundAmount"),
             "is_targeted": is_targeted,
         }
 

@@ -121,9 +121,10 @@ for account in list_accounts("yandex_realty_default"):
   `campaign_tariff`, `client_tariff`, `complaint_status`,
   `complaint_refund_amount`, `is_targeted`.
 - **Колонки жалобы** — `complaint_status` (`accepted` / `rejected` /
-  `in_review`) и `complaint_refund_amount` (сумма возврата в рублях, есть у
-  жалоб в статусе `accepted`) берутся из необязательного объекта `complaint` в
-  ответе API. Для звонка без жалобы обе колонки — `null` в JSON и пустые в CSV.
+  `in_review`) и `complaint_refund_amount` (сумма возврата в рублях; API
+  передаёт её для жалоб в статусе `accepted`) берутся из необязательного
+  объекта `complaint` в ответе API и передаются как есть. Когда `complaint` нет
+  или это не объект, обе колонки — `null` в JSON и пустые в CSV.
 - **`snapshot_ts`** — добавляется в каждую запись только при `add_snapshot_ts=True`
   и **только в JSON-выгрузку**; в схеме CSV колонка `snapshot_ts` не появляется.
 

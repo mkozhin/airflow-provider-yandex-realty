@@ -121,9 +121,10 @@ For a full multi-account example (collect → GCS → BigQuery + S3), see
   `campaign_tariff`, `client_tariff`, `complaint_status`,
   `complaint_refund_amount`, `is_targeted`.
 - **Complaint columns** — `complaint_status` (`accepted` / `rejected` /
-  `in_review`) and `complaint_refund_amount` (refund in rubles, present for
-  `accepted` complaints) come from the API's optional `complaint` object. For a
-  call without a complaint both are `null` in JSON and empty in CSV.
+  `in_review`) and `complaint_refund_amount` (refund in rubles; the API sends
+  it for `accepted` complaints) come from the API's optional `complaint` object
+  and are passed through as returned. When `complaint` is absent or is not an
+  object, both are `null` in JSON and empty in CSV.
 - **`snapshot_ts`** — added to each record only when `add_snapshot_ts=True`, and
   **only in JSON output**; the CSV schema never gains a `snapshot_ts` column.
 

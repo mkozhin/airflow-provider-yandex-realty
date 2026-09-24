@@ -39,12 +39,7 @@ def _make_context(run_id: str = "manual__2026-06-01T00:00:00+00:00") -> dict:
     }
 
 
-def _make_record(
-    date: str,
-    revenue: int = 100,
-    complaint_status: str | None = None,
-    complaint_refund_amount: int | None = None,
-) -> dict:
+def _make_record(date: str, revenue: int = 100) -> dict:
     return {
         "call_datetime": f"{date}T10:00:00",
         "date": date,
@@ -58,10 +53,38 @@ def _make_record(
         "object_type": "SELL",
         "campaign_tariff": "MAXIMUM",
         "client_tariff": "EXTENDED",
-        "complaint_status": complaint_status,
-        "complaint_refund_amount": complaint_refund_amount,
+        "complaint_status": None,
+        "complaint_refund_amount": None,
         "is_targeted": revenue > 0,
     }
+
+
+def _raw_call(**overrides) -> dict:
+    """A raw API call item, as returned by the Yandex Realty calls endpoint."""
+    call = {
+        "timestamp": "2026-06-01T10:00:00",
+        "objectName": "Object A",
+        "incomingPhone": "+70000000001",
+        "internalPhone": "+70000000002",
+        "waitDuration": 5,
+        "callDuration": 60,
+        "revenue": 100,
+        "objectType": "SELL",
+        "campaignTariff": "MAXIMUM",
+        "clientTariff": "EXTENDED",
+    }
+    call.update(overrides)
+    return call
+
+
+def _read_complaint_cells(path: str, output_format: str) -> list[tuple[object, object]]:
+    """(complaint_status, complaint_refund_amount) per written row."""
+    with open(path, encoding="utf-8", newline="") as f:
+        if output_format == "json":
+            rows = [json.loads(line) for line in f.read().splitlines()]
+        else:
+            rows = list(csv.DictReader(f))
+    return [(r["complaint_status"], r["complaint_refund_amount"]) for r in rows]
 
 
 # ---------------------------------------------------------------------------
@@ -265,19 +288,7 @@ def test_snapshot_ts_not_added_to_csv(tmp_path):
 def test_csv_header_matches_mapped_record_keys(tmp_path):
     # The written CSV header must match the keys produced by the hook's
     # _map_record (the actual mapped-record schema), not just a self-reference.
-    raw_call = {
-        "timestamp": "2026-06-01T10:00:00",
-        "objectName": "Object A",
-        "incomingPhone": "+70000000001",
-        "internalPhone": "+70000000002",
-        "waitDuration": 5,
-        "callDuration": 60,
-        "revenue": 100,
-        "objectType": "SELL",
-        "campaignTariff": "MAXIMUM",
-        "clientTariff": "EXTENDED",
-    }
-    mapped = YandexRealtyHook(conn_id="x")._map_record(raw_call, client_id="client-xyz")
+    mapped = YandexRealtyHook(conn_id="x")._map_record(_raw_call(), client_id="client-xyz")
 
     op = _make_operator(base_dir=str(tmp_path), output_format="csv")
     with patch.object(YandexRealtyHook, "get_calls", return_value=[mapped]):
@@ -290,44 +301,27 @@ def test_csv_header_matches_mapped_record_keys(tmp_path):
     assert "snapshot_ts" not in reader.fieldnames
 
 
-def test_operator_json_complaint_fields(tmp_path):
-    op = _make_operator(base_dir=str(tmp_path), output_format="json")
-    records = [
-        _make_record("2026-06-01", complaint_status="accepted", complaint_refund_amount=350),
-        _make_record("2026-06-01"),
+@pytest.mark.parametrize(
+    ("output_format", "expected"),
+    [
+        # JSON keeps the API value and writes null for a call without a complaint.
+        ("json", [("accepted", 350), (None, None)]),
+        # CSV writes values as text and empty cells for a call without a complaint.
+        ("csv", [("accepted", "350"), ("", "")]),
+    ],
+)
+def test_operator_complaint_fields_from_mapped_records(tmp_path, output_format, expected):
+    hook = YandexRealtyHook(conn_id="x")
+    mapped = [
+        hook._map_record(
+            _raw_call(complaint={"status": "accepted", "refundAmount": 350}),
+            client_id="client-xyz",
+        ),
+        hook._map_record(_raw_call(), client_id="client-xyz"),
     ]
 
-    with patch.object(YandexRealtyHook, "get_calls", return_value=records):
+    op = _make_operator(base_dir=str(tmp_path), output_format=output_format)
+    with patch.object(YandexRealtyHook, "get_calls", return_value=mapped):
         result = op.execute(_make_context())
 
-    lines = open(result[0]["path"], encoding="utf-8").read().splitlines()
-    with_complaint = json.loads(lines[0])
-    assert with_complaint["complaint_status"] == "accepted"
-    assert with_complaint["complaint_refund_amount"] == 350
-    # A call without a complaint carries null in both columns.
-    without_complaint = json.loads(lines[1])
-    assert without_complaint["complaint_status"] is None
-    assert without_complaint["complaint_refund_amount"] is None
-
-
-def test_operator_csv_complaint_fields(tmp_path):
-    op = _make_operator(base_dir=str(tmp_path), output_format="csv")
-    records = [
-        _make_record("2026-06-01", complaint_status="accepted", complaint_refund_amount=350),
-        _make_record("2026-06-01"),
-    ]
-
-    with patch.object(YandexRealtyHook, "get_calls", return_value=records):
-        result = op.execute(_make_context())
-
-    with open(result[0]["path"], encoding="utf-8", newline="") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-    fieldnames = reader.fieldnames
-    # Both complaint columns sit right before is_targeted, which stays last.
-    assert fieldnames[-3:] == ["complaint_status", "complaint_refund_amount", "is_targeted"]
-    assert rows[0]["complaint_status"] == "accepted"
-    assert rows[0]["complaint_refund_amount"] == "350"
-    # A call without a complaint (explicit None values) writes empty cells.
-    assert rows[1]["complaint_status"] == ""
-    assert rows[1]["complaint_refund_amount"] == ""
+    assert _read_complaint_cells(result[0]["path"], output_format) == expected

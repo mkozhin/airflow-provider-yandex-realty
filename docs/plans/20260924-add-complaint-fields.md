@@ -142,17 +142,24 @@
 **Files:**
 - Modify: `tests/test_operator.py`
 
-- [x] расширить `_make_record` параметрами `complaint_status=None`,
-      `complaint_refund_amount=None` (ключи после `client_tariff`, перед
-      `is_targeted`)
+- [x] добавить в `_make_record` ключи `complaint_status` /
+      `complaint_refund_amount` со значением `None` (после `client_tariff`,
+      перед `is_targeted`); сигнатура хелпера не меняется — записи с жалобой
+      строятся через `_map_record`
 - [x] тест: `list(_make_record(...).keys()) == list(CALL_FIELDS)` — хелпер
       синхронен со схемой
-- [x] тест: JSON-запись содержит `complaint_status` / `complaint_refund_amount`
-      со значениями из API; для звонка без жалобы — `null`
-- [x] тест: CSV-заголовок содержит обе колонки перед `is_targeted`; строка без
-      жалобы (запись с явными `None`) — пустые значения в обеих колонках
-- [x] проверить, что `test_csv_header_matches_mapped_record_keys` проходит без
-      изменений (схема выводится из `CALL_FIELDS`)
+- [x] хелпер `_raw_call(**overrides)` — сырой звонок API; хелпер
+      `_read_complaint_cells` — пары (`complaint_status`,
+      `complaint_refund_amount`) по строкам записанного JSON/CSV
+- [x] тест `test_operator_complaint_fields_from_mapped_records`,
+      параметризованный по `output_format`: записи строятся реальным
+      `_map_record` из `_raw_call` (с `accepted`-жалобой и без жалобы); JSON —
+      значения из API и `null` для звонка без жалобы, CSV — значения текстом и
+      пустые ячейки для звонка без жалобы
+- [x] `test_csv_header_matches_mapped_record_keys` берёт сырой звонок из
+      `_raw_call()`, проверки не меняются: CSV-заголовок равен ключам
+      `_map_record` (схема выводится из `CALL_FIELDS`, порядок колонок
+      закреплён `test_call_fields_literal_order`)
 - [x] run tests - must pass before next task
 
 ### Task 3: Verify acceptance criteria

@@ -76,6 +76,27 @@ def _sample_call(
 
 
 class TestMapRecord:
+    def test_call_fields_literal_order(self):
+        # Pins the public column order: complaint columns sit between
+        # client_tariff and is_targeted; is_targeted is last.
+        assert CALL_FIELDS == (
+            "call_datetime",
+            "date",
+            "account_id",
+            "object_name",
+            "incoming_phone",
+            "internal_phone",
+            "wait_duration",
+            "call_duration",
+            "revenue",
+            "object_type",
+            "campaign_tariff",
+            "client_tariff",
+            "complaint_status",
+            "complaint_refund_amount",
+            "is_targeted",
+        )
+
     def test_full_record_15_fields(self):
         hook = _make_hook()
         record = hook._map_record(
@@ -153,15 +174,6 @@ class TestMapRecord:
         assert record["call_datetime"] == 1234567890
         assert record["date"] is None
 
-    def test_complaint_accepted_with_refund(self):
-        hook = _make_hook()
-        record = hook._map_record(
-            _sample_call(complaint={"status": "accepted", "refundAmount": 700}),
-            client_id="c",
-        )
-        assert record["complaint_status"] == "accepted"
-        assert record["complaint_refund_amount"] == 700
-
     @pytest.mark.parametrize("status", ["rejected", "in_review"])
     def test_complaint_without_refund(self, status):
         hook = _make_hook()
@@ -171,14 +183,40 @@ class TestMapRecord:
         assert record["complaint_status"] == status
         assert record["complaint_refund_amount"] is None
 
-    def test_complaint_values_passed_as_is(self):
-        # No type coercion: values reach the record exactly as the API sent them.
+    def test_complaint_refund_without_status(self):
         hook = _make_hook()
         record = hook._map_record(
-            _sample_call(complaint={"status": "accepted", "refundAmount": "700"}),
+            _sample_call(complaint={"refundAmount": 500}), client_id="c"
+        )
+        assert record["complaint_status"] is None
+        assert record["complaint_refund_amount"] == 500
+
+    @pytest.mark.parametrize(
+        "complaint",
+        [
+            {"status": "cancelled", "refundAmount": 700},
+            {"status": 1, "refundAmount": "700"},
+            {"status": "accepted", "refundAmount": 700.5},
+        ],
+    )
+    def test_complaint_values_passed_as_is(self, complaint):
+        # No type coercion: values reach the record exactly as the API sent them.
+        hook = _make_hook()
+        record = hook._map_record(_sample_call(complaint=complaint), client_id="c")
+        assert record["complaint_status"] == complaint["status"]
+        assert record["complaint_refund_amount"] == complaint["refundAmount"]
+
+    def test_complaint_extra_keys_dropped(self):
+        hook = _make_hook()
+        record = hook._map_record(
+            _sample_call(
+                complaint={"status": "accepted", "refundAmount": 1, "comment": "late"}
+            ),
             client_id="c",
         )
-        assert record["complaint_refund_amount"] == "700"
+        assert list(record.keys()) == list(CALL_FIELDS)
+        assert record["complaint_status"] == "accepted"
+        assert record["complaint_refund_amount"] == 1
 
     def test_complaint_key_absent(self):
         hook = _make_hook()
@@ -186,38 +224,30 @@ class TestMapRecord:
         assert record["complaint_status"] is None
         assert record["complaint_refund_amount"] is None
 
-    def test_complaint_none(self):
-        hook = _make_hook()
-        record = hook._map_record({**_sample_call(), "complaint": None}, client_id="c")
-        assert record["complaint_status"] is None
-        assert record["complaint_refund_amount"] is None
-
-    @pytest.mark.parametrize("complaint", ["x", [], 42])
-    def test_complaint_non_dict_no_exception(self, complaint):
-        # A malformed (non-dict) complaint must not raise; both columns fall to None.
+    @pytest.mark.parametrize("complaint", [None, "x", [], 42, {}])
+    def test_complaint_null_malformed_or_empty(self, complaint):
+        # A null, non-dict or empty complaint must not raise; both columns fall to None.
         hook = _make_hook()
         record = hook._map_record(_sample_call(complaint=complaint), client_id="c")
         assert list(record.keys()) == list(CALL_FIELDS)
         assert record["complaint_status"] is None
         assert record["complaint_refund_amount"] is None
 
-    def test_complaint_empty_dict(self):
-        hook = _make_hook()
-        record = hook._map_record(_sample_call(complaint={}), client_id="c")
-        assert record["complaint_status"] is None
-        assert record["complaint_refund_amount"] is None
-
-    def test_is_targeted_independent_of_complaint(self):
-        # A call with revenue > 0 stays targeted even with an accepted complaint.
+    @pytest.mark.parametrize(
+        ("revenue", "complaint", "expected"),
+        [
+            (1500.0, {"status": "accepted", "refundAmount": 1500}, True),
+            (0, {"status": "accepted", "refundAmount": 1500}, False),
+            (0, {"status": "rejected"}, False),
+        ],
+    )
+    def test_is_targeted_independent_of_complaint(self, revenue, complaint, expected):
+        # is_targeted follows revenue > 0 only; the complaint does not affect it.
         hook = _make_hook()
         record = hook._map_record(
-            _sample_call(
-                revenue=1500.0,
-                complaint={"status": "accepted", "refundAmount": 1500},
-            ),
-            client_id="c",
+            _sample_call(revenue=revenue, complaint=complaint), client_id="c"
         )
-        assert record["is_targeted"] is True
+        assert record["is_targeted"] is expected
 
 
 # ---------------------------------------------------------------------------
@@ -315,13 +345,21 @@ class TestGetCalls:
 
     def test_multiple_pages(self):
         hook = _make_hook()
-        page0 = {"totalPages": 3, "calls": [_sample_call(), _sample_call()]}
-        page1 = {"totalPages": 3, "calls": [_sample_call()]}
+        complaint = {"status": "accepted", "refundAmount": 500}
+        page0 = {"totalPages": 3, "calls": [_sample_call(complaint=complaint), _sample_call()]}
+        page1 = {"totalPages": 3, "calls": [_sample_call(complaint=complaint)]}
         page2 = {"totalPages": 3, "calls": [_sample_call()]}
         with patch.object(hook, "_make_request", side_effect=[page0, page1, page2]) as mock_req:
             with patch("time.sleep") as mock_sleep:
                 result = hook.get_calls("2026-06-09", "2026-06-09")
         assert len(result) == 4
+        # Complaint data survives mapping on the first page and on later pages.
+        assert [(r["complaint_status"], r["complaint_refund_amount"]) for r in result] == [
+            ("accepted", 500),
+            (None, None),
+            ("accepted", 500),
+            (None, None),
+        ]
         assert mock_req.call_count == 3
         # sleep only between pages: 3 pages -> 2 sleeps, each the inter-page delay
         assert mock_sleep.call_count == 2

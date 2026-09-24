@@ -130,11 +130,16 @@ class TestMultiAccountDagImport:
         assert "client_id" not in set(bq_names)
 
     def test_bq_schema_complaint_column_types(self):
-        """Complaint columns: status is STRING, refund amount is FLOAT (rubles, like revenue)."""
+        """Complaint columns: status is STRING, refund amount is FLOAT (rubles, like revenue).
+
+        Both are NULLABLE so rows of calls without a complaint load.
+        """
         mod = _import_dag_module([])
-        types_by_name = {f["name"]: f["type"] for f in mod.BQ_SCHEMA}
-        assert types_by_name["complaint_status"] == "STRING"
-        assert types_by_name["complaint_refund_amount"] == "FLOAT"
+        by_name = {f["name"]: f for f in mod.BQ_SCHEMA}
+        assert by_name["complaint_status"]["type"] == "STRING"
+        assert by_name["complaint_refund_amount"]["type"] == "FLOAT"
+        assert by_name["complaint_status"]["mode"] == "NULLABLE"
+        assert by_name["complaint_refund_amount"]["mode"] == "NULLABLE"
 
     def test_bq_schema_includes_snapshot_ts(self):
         """BQ_SCHEMA must include the snapshot_ts column for historical accumulation."""

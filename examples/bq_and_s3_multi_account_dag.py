@@ -73,24 +73,24 @@ from airflow_provider_yandex_realty.operators.calls import YandexRealtyCallsOper
 # BQ schema — 15 CALL_FIELDS fields matching YandexRealtyHook._map_record output
 # + snapshot_ts (JSON-only operator extension, used for historical accumulation).
 BQ_SCHEMA = [
-    {"name": "call_datetime",   "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "date",            "type": "DATE",    "mode": "NULLABLE"},
-    {"name": "account_id",      "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "object_name",     "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "incoming_phone",  "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "internal_phone",  "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "call_datetime",           "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "date",                    "type": "DATE",    "mode": "NULLABLE"},
+    {"name": "account_id",              "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "object_name",             "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "incoming_phone",          "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "internal_phone",          "type": "STRING",  "mode": "NULLABLE"},
     # API отдаёт длительности как строки формата HH:MM:SS ("00:00:05"),
     # поэтому в BQ это STRING, а не FLOAT.
-    {"name": "wait_duration",   "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "call_duration",   "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "revenue",         "type": "FLOAT",   "mode": "NULLABLE"},
-    {"name": "object_type",     "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "campaign_tariff", "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "client_tariff",   "type": "STRING",  "mode": "NULLABLE"},
-    {"name": "complaint_status", "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "wait_duration",           "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "call_duration",           "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "revenue",                 "type": "FLOAT",   "mode": "NULLABLE"},
+    {"name": "object_type",             "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "campaign_tariff",         "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "client_tariff",           "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "complaint_status",        "type": "STRING",  "mode": "NULLABLE"},
     {"name": "complaint_refund_amount", "type": "FLOAT",   "mode": "NULLABLE"},
-    {"name": "is_targeted",     "type": "BOOLEAN", "mode": "NULLABLE"},
-    {"name": "snapshot_ts",     "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "is_targeted",             "type": "BOOLEAN", "mode": "NULLABLE"},
+    {"name": "snapshot_ts",             "type": "STRING",  "mode": "NULLABLE"},
 ]
 
 
