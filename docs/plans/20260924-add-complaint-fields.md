@@ -91,19 +91,31 @@
 ## What Goes Where
 - **Implementation Steps** (`[ ]` checkboxes): изменения кода, тестов и
   документации в этом репозитории.
-- **Post-Completion** (без чекбоксов): релиз-тег, миграция схем BQ у
-  потребителей.
+- **Post-Completion** (без чекбоксов): ручная сверка на реальном кабинете,
+  релиз-тег. Загрузка выгрузки в хранилища (BQ и т.п.) — зона DAG
+  потребителя, не провайдера; от провайдера — только запись Compatibility в
+  `CHANGELOG.md`.
 
 ## Implementation Steps
 
-### Task 1: Добавить complaint-поля в CALL_FIELDS и _map_record
+### Task 1: Добавить complaint-поля в схему: CALL_FIELDS, _map_record, BQ_SCHEMA
+
+Смена схемы атомарна: `tests/test_example_dag_multi_account.py` сверяет
+`BQ_SCHEMA` с `CALL_FIELDS`, поэтому обе константы меняются в одной задаче —
+иначе `pytest` (весь `tests/`) не зелёный на её гейте.
 
 **Files:**
 - Modify: `airflow_provider_yandex_realty/hooks/yandex_realty.py`
 - Modify: `tests/test_hook.py`
+- Modify: `examples/bq_and_s3_multi_account_dag.py`
+- Modify: `tests/test_example_dag_multi_account.py`
 
 - [ ] добавить `complaint_status`, `complaint_refund_amount` в `CALL_FIELDS`
       после `client_tariff`, перед `is_targeted`
+- [ ] добавить в `BQ_SCHEMA` `complaint_status` (STRING) и
+      `complaint_refund_amount` (FLOAT) после `client_tariff`, перед
+      `is_targeted`; обновить комментарий над `BQ_SCHEMA` (строка 73):
+      15 `CALL_FIELDS` + `snapshot_ts`
 - [ ] в `_map_record` извлечь `complaint.status` / `complaint.refundAmount`
       с защитой от не-dict значения; ключи dict — в порядке `CALL_FIELDS`
 - [ ] обновить докстринг `_map_record` (15-field)
@@ -119,7 +131,11 @@
       колонки `None`
 - [ ] тест: `revenue > 0` + `accepted`-жалоба → `is_targeted is True`
       (определение целевого не зависит от жалобы)
-- [ ] run tests - must pass before next task
+- [ ] переименовать `test_bq_schema_has_14_fields` →
+      `test_bq_schema_has_16_fields` (15 `CALL_FIELDS` + `snapshot_ts`),
+      обновить докстринг и `len == 16`
+- [ ] тест: типы новых колонок `BQ_SCHEMA` — `STRING` и `FLOAT`
+- [ ] run tests (`pytest`, весь `tests/`) - must pass before next task
 
 ### Task 2: Проверить complaint-поля в выгрузке оператора (CSV/JSON)
 
@@ -139,30 +155,13 @@
       изменений (схема выводится из `CALL_FIELDS`)
 - [ ] run tests - must pass before next task
 
-### Task 3: Обновить BQ_SCHEMA в примере DAG
-
-**Files:**
-- Modify: `examples/bq_and_s3_multi_account_dag.py`
-- Modify: `tests/test_example_dag_multi_account.py`
-
-- [ ] добавить в `BQ_SCHEMA` `complaint_status` (STRING) и
-      `complaint_refund_amount` (FLOAT) после `client_tariff`, перед
-      `is_targeted`
-- [ ] обновить комментарий над `BQ_SCHEMA` (строка 73): 15 `CALL_FIELDS`
-      + `snapshot_ts`
-- [ ] переименовать `test_bq_schema_has_14_fields` →
-      `test_bq_schema_has_16_fields` (15 `CALL_FIELDS` + `snapshot_ts`),
-      обновить докстринг и `len == 16`
-- [ ] тест: типы новых колонок — `STRING` и `FLOAT`
-- [ ] run tests - must pass before next task
-
-### Task 4: Verify acceptance criteria
+### Task 3: Verify acceptance criteria
 - [ ] verify all requirements from Overview are implemented
 - [ ] verify edge cases are handled (нет жалобы / битый `complaint`)
 - [ ] verify `is_targeted` и работа с `agencyId` не изменены
 - [ ] run full test suite: `pytest`
 
-### Task 5: [Final] Update documentation
+### Task 4: [Final] Update documentation
 - [ ] `README.md` / `README_RU.md`: раздел Output — 15 колонок, новые поля в
       списке между `client_tariff` и `is_targeted`; кратко описать
       `complaint_status` / `complaint_refund_amount` (при отсутствии жалобы —
@@ -170,12 +169,16 @@
 - [ ] `CONTEXT.md`: 15-польный dict в термине Call; seam `CALL_FIELDS` —
       15 полей; строка-термин про complaint-поля
 - [ ] `CHANGELOG.md`: секция `## [Unreleased]` (если уже есть — дописать в
-      неё) — `### Added` (две колонки, JSON и CSV) и `### Compatibility`
-      (колонки стоят перед `is_targeted`, `is_targeted` сдвигается с позиции 13
-      на 15; нужна миграция схемы целевой таблицы)
-- [ ] grep на устаревшие «13»/«14» (число полей) по коду, тестам и
-      документации, исключая `docs/plans/completed/` и прошлые записи
-      `CHANGELOG.md`; ожидаемо пусто
+      неё) — `### Added` (две колонки, JSON и CSV) и `### Compatibility`:
+      колонки стоят перед `is_targeted`, `is_targeted` сдвигается с позиции 13
+      на 15; тем, кто грузит выгрузку во внешние хранилища (например,
+      BigQuery), нужно обновить схему целевой таблицы, иначе загрузка может
+      сломаться. Способ миграции не расписывать
+- [ ] grep на устаревшие «13»/«14» как число полей только по
+      `airflow_provider_yandex_realty/`, `tests/`, `examples/`, `README.md`,
+      `README_RU.md`, `CONTEXT.md` — ожидаемо пусто. `CHANGELOG.md` и
+      `docs/plans/` в поиск не входят: запись Compatibility законно говорит
+      «с позиции 13 на 15», и её не переписывать
 - [ ] move this plan to `docs/plans/completed/`
 
 ## Post-Completion
@@ -184,16 +187,7 @@
 **Manual verification**:
 - прогнать выгрузку на реальном кабинете за период, где есть звонки с жалобой,
   и сверить `complaint_status` / `complaint_refund_amount` с кабинетом.
-- после `ALTER TABLE ... ADD COLUMN` колонки физически окажутся в конце
-  таблицы (после `snapshot_ts`), а в `BQ_SCHEMA` они стоят перед
-  `is_targeted`. JSON-загрузка сопоставляет по имени — проверить один раз, что
-  `WRITE_APPEND`-загрузка с новым `BQ_SCHEMA` в существующую изменённую
-  таблицу проходит.
 
-**External system updates**:
-- существующие BQ-таблицы: добавить колонки `complaint_status STRING`,
-  `complaint_refund_amount FLOAT64` (`ALTER TABLE ... ADD COLUMN`) до первой
-  загрузки файлов новой версии; JSON-загрузка сопоставляет колонки по имени.
-- потребители, грузящие CSV по позициям колонок: учесть сдвиг `is_targeted`.
+**Release**:
 - релиз: переименовать `[Unreleased]` → `[0.3.0] - <дата>` в `CHANGELOG.md`,
   затем тег `v0.3.0` (setuptools-scm).
