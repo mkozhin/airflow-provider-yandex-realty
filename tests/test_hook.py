@@ -44,11 +44,16 @@ def _mock_response(status_code: int, json_data: dict | None = None) -> MagicMock
     return resp
 
 
+_UNSET = object()
+
+
 def _sample_call(
     timestamp: str | None = "2026-06-09T10:00:00+03:00",
     revenue: float | None = 1500.0,
+    complaint: object = _UNSET,
 ) -> dict:
-    return {
+    """Raw API call dict; the ``complaint`` key is included only when passed."""
+    call = {
         "timestamp": timestamp,
         "objectName": "ЖК Пример",
         "incomingPhone": "+79001234567",
@@ -60,6 +65,9 @@ def _sample_call(
         "campaignTariff": "MAXIMUM",
         "clientTariff": "PREMIUM",
     }
+    if complaint is not _UNSET:
+        call["complaint"] = complaint
+    return call
 
 
 # ---------------------------------------------------------------------------
@@ -68,10 +76,13 @@ def _sample_call(
 
 
 class TestMapRecord:
-    def test_full_record_13_fields(self):
+    def test_full_record_15_fields(self):
         hook = _make_hook()
-        record = hook._map_record(_sample_call(), client_id="103575674")
-        assert len(record) == 13
+        record = hook._map_record(
+            _sample_call(complaint={"status": "accepted", "refundAmount": 1500}),
+            client_id="103575674",
+        )
+        assert len(record) == 15
         assert list(record.keys()) == list(CALL_FIELDS)
         assert record["call_datetime"] == "2026-06-09T10:00:00+03:00"
         assert record["date"] == "2026-06-09"
@@ -89,6 +100,8 @@ class TestMapRecord:
         assert record["object_type"] == "FLAT"
         assert record["campaign_tariff"] == "MAXIMUM"
         assert record["client_tariff"] == "PREMIUM"
+        assert record["complaint_status"] == "accepted"
+        assert record["complaint_refund_amount"] == 1500
         assert record["is_targeted"] is True
 
     def test_is_targeted_true_when_revenue_positive(self):
@@ -139,6 +152,72 @@ class TestMapRecord:
         record = hook._map_record(_sample_call(timestamp=1234567890), client_id="c")
         assert record["call_datetime"] == 1234567890
         assert record["date"] is None
+
+    def test_complaint_accepted_with_refund(self):
+        hook = _make_hook()
+        record = hook._map_record(
+            _sample_call(complaint={"status": "accepted", "refundAmount": 700}),
+            client_id="c",
+        )
+        assert record["complaint_status"] == "accepted"
+        assert record["complaint_refund_amount"] == 700
+
+    @pytest.mark.parametrize("status", ["rejected", "in_review"])
+    def test_complaint_without_refund(self, status):
+        hook = _make_hook()
+        record = hook._map_record(
+            _sample_call(complaint={"status": status}), client_id="c"
+        )
+        assert record["complaint_status"] == status
+        assert record["complaint_refund_amount"] is None
+
+    def test_complaint_values_passed_as_is(self):
+        # No type coercion: values reach the record exactly as the API sent them.
+        hook = _make_hook()
+        record = hook._map_record(
+            _sample_call(complaint={"status": "accepted", "refundAmount": "700"}),
+            client_id="c",
+        )
+        assert record["complaint_refund_amount"] == "700"
+
+    def test_complaint_key_absent(self):
+        hook = _make_hook()
+        record = hook._map_record(_sample_call(), client_id="c")
+        assert record["complaint_status"] is None
+        assert record["complaint_refund_amount"] is None
+
+    def test_complaint_none(self):
+        hook = _make_hook()
+        record = hook._map_record({**_sample_call(), "complaint": None}, client_id="c")
+        assert record["complaint_status"] is None
+        assert record["complaint_refund_amount"] is None
+
+    @pytest.mark.parametrize("complaint", ["x", [], 42])
+    def test_complaint_non_dict_no_exception(self, complaint):
+        # A malformed (non-dict) complaint must not raise; both columns fall to None.
+        hook = _make_hook()
+        record = hook._map_record(_sample_call(complaint=complaint), client_id="c")
+        assert list(record.keys()) == list(CALL_FIELDS)
+        assert record["complaint_status"] is None
+        assert record["complaint_refund_amount"] is None
+
+    def test_complaint_empty_dict(self):
+        hook = _make_hook()
+        record = hook._map_record(_sample_call(complaint={}), client_id="c")
+        assert record["complaint_status"] is None
+        assert record["complaint_refund_amount"] is None
+
+    def test_is_targeted_independent_of_complaint(self):
+        # A call with revenue > 0 stays targeted even with an accepted complaint.
+        hook = _make_hook()
+        record = hook._map_record(
+            _sample_call(
+                revenue=1500.0,
+                complaint={"status": "accepted", "refundAmount": 1500},
+            ),
+            client_id="c",
+        )
+        assert record["is_targeted"] is True
 
 
 # ---------------------------------------------------------------------------

@@ -37,6 +37,8 @@ CALL_FIELDS: tuple[str, ...] = (
     "object_type",
     "campaign_tariff",
     "client_tariff",
+    "complaint_status",
+    "complaint_refund_amount",
     "is_targeted",
 )
 
@@ -147,7 +149,7 @@ class YandexRealtyHook(BaseHook):
     # ------------------------------------------------------------------
 
     def _map_record(self, raw: dict, client_id: str) -> dict:
-        """Map a raw API call dict to the canonical 13-field output dict.
+        """Map a raw API call dict to the canonical 15-field output dict.
 
         ``client_id`` is the resolved account's client id
         (:attr:`AccountAuth.client_id`); it is exported under the ``account_id``
@@ -165,6 +167,15 @@ class YandexRealtyHook(BaseHook):
         # would raise TypeError and abort the run.
         is_number = isinstance(revenue, (int, float)) and not isinstance(revenue, bool)
         is_targeted = is_number and revenue > 0
+        # ``complaint`` is present only for calls with a complaint; a missing,
+        # null or non-dict value yields None in both complaint columns.
+        complaint = raw.get("complaint")
+        if isinstance(complaint, dict):
+            complaint_status = complaint.get("status")
+            complaint_refund_amount = complaint.get("refundAmount")
+        else:
+            complaint_status = None
+            complaint_refund_amount = None
         return {
             "call_datetime": call_datetime,
             "date": date_,
@@ -178,6 +189,8 @@ class YandexRealtyHook(BaseHook):
             "object_type": raw.get("objectType"),
             "campaign_tariff": raw.get("campaignTariff"),
             "client_tariff": raw.get("clientTariff"),
+            "complaint_status": complaint_status,
+            "complaint_refund_amount": complaint_refund_amount,
             "is_targeted": is_targeted,
         }
 

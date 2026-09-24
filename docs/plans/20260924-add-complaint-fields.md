@@ -110,32 +110,32 @@
 - Modify: `examples/bq_and_s3_multi_account_dag.py`
 - Modify: `tests/test_example_dag_multi_account.py`
 
-- [ ] добавить `complaint_status`, `complaint_refund_amount` в `CALL_FIELDS`
+- [x] добавить `complaint_status`, `complaint_refund_amount` в `CALL_FIELDS`
       после `client_tariff`, перед `is_targeted`
-- [ ] добавить в `BQ_SCHEMA` `complaint_status` (STRING) и
+- [x] добавить в `BQ_SCHEMA` `complaint_status` (STRING) и
       `complaint_refund_amount` (FLOAT) после `client_tariff`, перед
       `is_targeted`; обновить комментарий над `BQ_SCHEMA` (строка 73):
       15 `CALL_FIELDS` + `snapshot_ts`
-- [ ] в `_map_record` извлечь `complaint.status` / `complaint.refundAmount`
+- [x] в `_map_record` извлечь `complaint.status` / `complaint.refundAmount`
       с защитой от не-dict значения; ключи dict — в порядке `CALL_FIELDS`
-- [ ] обновить докстринг `_map_record` (15-field)
-- [ ] расширить `_sample_call` в `tests/test_hook.py` параметром `complaint`
+- [x] обновить докстринг `_map_record` (15-field)
+- [x] расширить `_sample_call` в `tests/test_hook.py` параметром `complaint`
       через sentinel: ключ `"complaint"` попадает в запись, только если
       аргумент передан (по умолчанию ключа нет); случай явного `None` —
       `{**_sample_call(), "complaint": None}`; переименовать `test_full_record_13_fields` →
       `test_full_record_15_fields` (`len == 15`, порядок по `CALL_FIELDS`)
-- [ ] тесты успеха: `accepted` с `refundAmount` → оба значения; `rejected` /
+- [x] тесты успеха: `accepted` с `refundAmount` → оба значения; `rejected` /
       `in_review` без `refundAmount` → статус есть, сумма `None`
-- [ ] тесты краёв: нет ключа `complaint`, `complaint: None`, не-dict
+- [x] тесты краёв: нет ключа `complaint`, `complaint: None`, не-dict
       (`"x"`, `[]`) → обе колонки `None`, запись не падает; пустой `{}` → обе
       колонки `None`
-- [ ] тест: `revenue > 0` + `accepted`-жалоба → `is_targeted is True`
+- [x] тест: `revenue > 0` + `accepted`-жалоба → `is_targeted is True`
       (определение целевого не зависит от жалобы)
-- [ ] переименовать `test_bq_schema_has_14_fields` →
+- [x] переименовать `test_bq_schema_has_14_fields` →
       `test_bq_schema_has_16_fields` (15 `CALL_FIELDS` + `snapshot_ts`),
       обновить докстринг и `len == 16`
-- [ ] тест: типы новых колонок `BQ_SCHEMA` — `STRING` и `FLOAT`
-- [ ] run tests (`pytest`, весь `tests/`) - must pass before next task
+- [x] тест: типы новых колонок `BQ_SCHEMA` — `STRING` и `FLOAT`
+- [x] run tests (`pytest`, весь `tests/`) - must pass before next task
 
 ### Task 2: Проверить complaint-поля в выгрузке оператора (CSV/JSON)
 

@@ -115,12 +115,12 @@ class TestMultiAccountDagImport:
         mod = _import_dag_module([])
         assert mod.yandex_realty_to_bq_and_s3_multi_account is not None
 
-    def test_bq_schema_has_14_fields(self):
-        """BQ_SCHEMA must contain exactly 14 fields (13 CALL_FIELDS + snapshot_ts)."""
+    def test_bq_schema_has_16_fields(self):
+        """BQ_SCHEMA must contain exactly 16 fields (15 CALL_FIELDS + snapshot_ts)."""
         from airflow_provider_yandex_realty.hooks.yandex_realty import CALL_FIELDS
 
         mod = _import_dag_module([])
-        assert len(mod.BQ_SCHEMA) == 14
+        assert len(mod.BQ_SCHEMA) == 16
         # Names and order pinned: verifies account_id presence/position too.
         assert [f["name"] for f in mod.BQ_SCHEMA] == list(CALL_FIELDS) + ["snapshot_ts"]
         # Public column name pinned independently of CALL_FIELDS: the export
@@ -128,6 +128,13 @@ class TestMultiAccountDagImport:
         bq_names = [f["name"] for f in mod.BQ_SCHEMA]
         assert bq_names[2] == "account_id"
         assert "client_id" not in set(bq_names)
+
+    def test_bq_schema_complaint_column_types(self):
+        """Complaint columns: status is STRING, refund amount is FLOAT (rubles, like revenue)."""
+        mod = _import_dag_module([])
+        types_by_name = {f["name"]: f["type"] for f in mod.BQ_SCHEMA}
+        assert types_by_name["complaint_status"] == "STRING"
+        assert types_by_name["complaint_refund_amount"] == "FLOAT"
 
     def test_bq_schema_includes_snapshot_ts(self):
         """BQ_SCHEMA must include the snapshot_ts column for historical accumulation."""

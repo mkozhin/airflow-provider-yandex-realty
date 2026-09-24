@@ -70,7 +70,7 @@ from airflow.providers.google.cloud.transfers.local_to_gcs import LocalFilesyste
 from airflow_provider_yandex_realty.accounts import Account, list_accounts
 from airflow_provider_yandex_realty.operators.calls import YandexRealtyCallsOperator
 
-# BQ schema — 13 CALL_FIELDS fields matching YandexRealtyHook._map_record output
+# BQ schema — 15 CALL_FIELDS fields matching YandexRealtyHook._map_record output
 # + snapshot_ts (JSON-only operator extension, used for historical accumulation).
 BQ_SCHEMA = [
     {"name": "call_datetime",   "type": "STRING",  "mode": "NULLABLE"},
@@ -87,6 +87,8 @@ BQ_SCHEMA = [
     {"name": "object_type",     "type": "STRING",  "mode": "NULLABLE"},
     {"name": "campaign_tariff", "type": "STRING",  "mode": "NULLABLE"},
     {"name": "client_tariff",   "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "complaint_status", "type": "STRING",  "mode": "NULLABLE"},
+    {"name": "complaint_refund_amount", "type": "FLOAT",   "mode": "NULLABLE"},
     {"name": "is_targeted",     "type": "BOOLEAN", "mode": "NULLABLE"},
     {"name": "snapshot_ts",     "type": "STRING",  "mode": "NULLABLE"},
 ]
