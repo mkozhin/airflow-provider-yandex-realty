@@ -17,3 +17,6 @@ build/
 # Generated version file (setuptools-scm)
 airflow_provider_yandex_realty/_version.py
 /.claude/
+
+# revmux per-review task directories: caller-written context plus run artifacts
+.revmux/tasks/
