@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- `YandexRealtyCallsOperator` files of different DAGs no longer share a folder
+  when they use the same `base_dir`, `account_id` and `run_id`: one DAG could
+  overwrite the other's files, or lose them when the folder was removed.
+
+### Changed
+- **Breaking:** the local file layout is now
+  `{base_dir}/{dag_id}/[{account_id}/]{safe_run_id}/{date}.{ext}`. The
+  `dag_id` segment keeps dots and replaces other unsafe characters with `_`.
+  The `path` value in the task result changes accordingly; file contents are
+  unchanged.
+- `YandexRealtyCallsOperator` raises `ValueError` at the start of `execute`
+  when `dag_id` is `.`, `..` or contains a newline.
+
+### Compatibility
+- Code that builds or parses the local path itself must use the `path` from the
+  task result instead.
+
 ## [0.3.0] - 2026-09-24
 
 ### Added

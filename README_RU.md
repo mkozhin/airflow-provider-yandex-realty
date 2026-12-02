@@ -105,14 +105,25 @@ for account in list_accounts("yandex_realty_default"):
 записей `{date, path, snapshot_ts}` — по одной на каждый записанный день.
 
 Полный пример на несколько кабинетов (сбор → GCS → BigQuery + S3) смотрите в
-`examples/bq_and_s3_multi_account_dag.py`.
+[`examples/bq_and_s3_multi_account_dag.py`](https://github.com/mkozhin/airflow-provider-yandex-realty/blob/main/examples/bq_and_s3_multi_account_dag.py).
 
 ## Выгрузка
 
-- **Раскладка** — `{base_dir}/{account_id}/{safe_run_id}/{date}.{ext}`. Сегмент
-  `account_id` опускается, когда `account_id` равен `None` (один кабинет).
-  Каждый компонент пути нормализуется (`[^\w-]` → `_`), поэтому недоверенные
-  значения не могут выйти за пределы `base_dir`. `ext` — это `json` или `csv`.
+- **Раскладка** — `{base_dir}/{dag_id}/[{account_id}/]{safe_run_id}/{date}.{ext}`.
+  Сегмент `account_id` опускается, когда `account_id` равен `None`
+  (один кабинет). `ext` — это `json` или `csv`.
+- **Сегменты пути** — `account_id`, `run_id` и `date` нормализуются
+  (`[^\w-]` → `_`), поэтому недоверенные значения не могут выйти за пределы
+  `base_dir`. `dag_id` сохраняет точки, а остальные небезопасные символы
+  (`[^\w.-]`) заменяются на `_`, поэтому `a.b` и `a_b` получают разные папки.
+  `.`, `..` и `dag_id` с переводом строки вызывают `ValueError` (проверка в
+  начале `execute`, до обращения к API). Оператор вне DAG использует сегмент
+  `adhoc_{owner}`.
+- **Очистка** — оператор свои файлы не удаляет. Пути берите из возвращаемого
+  `path`, а не собирайте заново.
+- **Известные ограничения** — две `collect`-таски одного DAG с одним
+  `account_id` делят папку; `run_id`, различающиеся только спецсимволами
+  (`manual.day` / `manual_day`), тоже.
 - **JSON** — построчный JSON (NDJSON): один JSON-объект на строку.
 - **CSV** — строка заголовка плюс по строке на звонок, все поля в кавычках.
 - **Колонки** — 15 канонических `CALL_FIELDS`: `call_datetime`, `date`,

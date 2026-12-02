@@ -105,14 +105,24 @@ for account in list_accounts("yandex_realty_default"):
 `{date, path, snapshot_ts}` entries (one per day written).
 
 For a full multi-account example (collect → GCS → BigQuery + S3), see
-`examples/bq_and_s3_multi_account_dag.py`.
+[`examples/bq_and_s3_multi_account_dag.py`](https://github.com/mkozhin/airflow-provider-yandex-realty/blob/main/examples/bq_and_s3_multi_account_dag.py).
 
 ## Output
 
-- **Layout** — `{base_dir}/{account_id}/{safe_run_id}/{date}.{ext}`. The
-  `account_id` segment is omitted when `account_id` is `None` (single-account).
-  Each path component is sanitized (`[^\w-]` → `_`) so untrusted values cannot
-  escape `base_dir`. `ext` is `json` or `csv`.
+- **Layout** — `{base_dir}/{dag_id}/[{account_id}/]{safe_run_id}/{date}.{ext}`.
+  The `account_id` segment is omitted when `account_id` is `None`
+  (single-account). `ext` is `json` or `csv`.
+- **Path segments** — `account_id`, `run_id` and `date` are sanitized
+  (`[^\w-]` → `_`) so untrusted values cannot escape `base_dir`. `dag_id` keeps
+  dots and replaces other unsafe characters (`[^\w.-]`) with `_`, so `a.b` and
+  `a_b` get different folders. `.`, `..` and a `dag_id` containing a newline
+  raise `ValueError` (checked at the start of `execute`, before any API call).
+  An operator outside a DAG uses the `adhoc_{owner}` segment.
+- **Cleanup** — the operator never deletes its files. Take paths from the
+  returned `path` values instead of rebuilding them.
+- **Known limitations** — two `collect` tasks of the same DAG with the same
+  `account_id` share a folder, and so do `run_id` values that differ only in
+  special characters (`manual.day` / `manual_day`).
 - **JSON** — newline-delimited JSON (NDJSON): one JSON object per line.
 - **CSV** — a header row plus one row per call, all fields quoted.
 - **Columns** — the 15 canonical `CALL_FIELDS`: `call_datetime`, `date`,

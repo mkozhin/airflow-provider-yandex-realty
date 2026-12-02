@@ -76,3 +76,4 @@ OAuth-токен хранится в `conn.password` **без префикса**
 | `parse_connection` | никогда не бросает; логирует WARNING на битые/пропущенные записи |
 | `_make_request` | raise `AirflowException` на все не-2xx и сетевые ошибки |
 | `_map_record` | никогда не бросает на битых полях записи: не-str `timestamp` → `date` None, не-число `revenue` → `is_targeted` False, отсутствующий/не-dict `complaint` → обе complaint-колонки None |
+| `YandexRealtyCallsOperator` (`dag_id` как сегмент пути) | raise `ValueError` для `.`, `..` и `dag_id` с переводом строки; проверка в начале `execute`, до создания хука, и в `_build_path` |
