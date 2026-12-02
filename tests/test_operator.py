@@ -5,9 +5,10 @@ import json
 import os
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 import pytest
+from airflow.models import DAG
 
 from airflow_provider_yandex_realty.hooks.yandex_realty import CALL_FIELDS, YandexRealtyHook
 from airflow_provider_yandex_realty.operators.calls import (
@@ -191,8 +192,8 @@ def test_operator_path_without_account_id(tmp_path):
 
     relative = os.path.relpath(result[0]["path"], str(tmp_path))
     parts = relative.split(os.sep)
-    # Expect: safe_run_id / date.json — 2 parts, not 3
-    assert len(parts) == 2
+    # Expect: dag_id / safe_run_id / date.json — 3 parts (no account_id segment)
+    assert len(parts) == 3
 
 
 def test_operator_passes_account_id_to_hook(tmp_path):
@@ -325,3 +326,83 @@ def test_operator_complaint_fields_from_mapped_records(tmp_path, output_format, 
         result = op.execute(_make_context())
 
     assert _read_complaint_cells(result[0]["path"], output_format) == expected
+
+
+# ---------------------------------------------------------------------------
+# dag_id in the output path
+# ---------------------------------------------------------------------------
+
+
+def _run_path(op, run_id: str) -> str:
+    with patch.object(YandexRealtyHook, "get_calls", return_value=[_make_record("2026-06-01")]):
+        return op.execute(_make_context(run_id))[0]["path"]
+
+
+def test_path_segments_with_and_without_account_id(tmp_path):
+    run_id = "manual__2026-01-01T05:40:00.123+00:00"
+    with DAG("dag_a", start_date=datetime(2026, 1, 1), schedule=None):
+        op_acc = _make_operator(base_dir=str(tmp_path), account_id="acc1", task_id="t1")
+        op_no = _make_operator(base_dir=str(tmp_path), task_id="t2")
+
+    safe_run = "manual__2026-01-01T05_40_00_123_00_00"
+    rel = os.path.relpath(_run_path(op_acc, run_id), str(tmp_path)).split(os.sep)
+    assert rel == ["dag_a", "acc1", safe_run, "2026-06-01.json"]
+    rel = os.path.relpath(_run_path(op_no, run_id), str(tmp_path)).split(os.sep)
+    assert rel == ["dag_a", safe_run, "2026-06-01.json"]
+
+
+def test_dag_ids_differing_by_dot_get_different_folders(tmp_path):
+    with DAG("a.b", start_date=datetime(2026, 1, 1), schedule=None):
+        op_dot = _make_operator(base_dir=str(tmp_path))
+    with DAG("a_b", start_date=datetime(2026, 1, 1), schedule=None):
+        op_us = _make_operator(base_dir=str(tmp_path))
+
+    path_dot = _run_path(op_dot, "run1")
+    path_us = _run_path(op_us, "run1")
+    assert os.path.relpath(path_dot, str(tmp_path)).split(os.sep)[0] == "a.b"
+    assert os.path.relpath(path_us, str(tmp_path)).split(os.sep)[0] == "a_b"
+    assert os.path.dirname(path_dot) != os.path.dirname(path_us)
+
+
+@pytest.mark.parametrize("bad_dag_id", [".", "..", "dag_a\n"])
+def test_invalid_dag_id_raises_before_hook_creation(tmp_path, bad_dag_id):
+    op = _make_operator(base_dir=str(tmp_path))
+    with patch.object(
+        type(op), "dag_id", new_callable=PropertyMock, return_value=bad_dag_id
+    ), patch("airflow_provider_yandex_realty.operators.calls.YandexRealtyHook") as MockHook:
+        with pytest.raises(ValueError, match="dag_id"):
+            op.execute(_make_context())
+    MockHook.assert_not_called()
+
+
+@pytest.mark.parametrize("bad_dag_id", [".", ".."])
+def test_build_path_rejects_dot_dag_ids(tmp_path, bad_dag_id):
+    op = _make_operator(base_dir=str(tmp_path))
+    with patch.object(type(op), "dag_id", new_callable=PropertyMock, return_value=bad_dag_id):
+        with pytest.raises(ValueError, match="dag_id"):
+            op._build_path("run1", "2026-06-01")
+
+
+def test_unsafe_dag_id_characters_are_replaced(tmp_path):
+    op = _make_operator(base_dir=str(tmp_path))
+    with patch.object(type(op), "dag_id", new_callable=PropertyMock, return_value="a b/c"):
+        path = _run_path(op, "run1")
+    assert os.path.relpath(path, str(tmp_path)).split(os.sep)[0] == "a_b_c"
+
+
+def test_operator_without_dag_uses_adhoc_owner_segment(tmp_path):
+    op = _make_operator(base_dir=str(tmp_path), owner="a b/c")
+    path = _run_path(op, "run1")
+    assert os.path.relpath(path, str(tmp_path)).split(os.sep)[0] == "adhoc_a_b_c"
+
+
+def test_different_dags_do_not_share_run_folder(tmp_path):
+    with DAG("dag_a", start_date=datetime(2026, 1, 1), schedule=None):
+        op_a = _make_operator(base_dir=str(tmp_path), account_id="acc1")
+    with DAG("dag_b", start_date=datetime(2026, 1, 1), schedule=None):
+        op_b = _make_operator(base_dir=str(tmp_path), account_id="acc1")
+
+    path_a = _run_path(op_a, "scheduled__2026-01-01")
+    path_b = _run_path(op_b, "scheduled__2026-01-01")
+    assert os.path.dirname(path_a) != os.path.dirname(path_b)
+    assert os.path.exists(path_a) and os.path.exists(path_b)

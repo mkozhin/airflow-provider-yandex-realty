@@ -13,6 +13,10 @@ from airflow_provider_yandex_realty.hooks.yandex_realty import CALL_FIELDS, Yand
 
 _OUTPUT_FORMATS = ("json", "csv")
 
+#: ``dag_id`` characters replaced with ``_`` in the path segment.  Dots are kept on
+#: purpose (unlike ``_safe``) so ``a.b`` and ``a_b`` never share a folder.
+_DAG_ID_UNSAFE = re.compile(r"[^\w.-]")
+
 
 class CallRecord(TypedDict):
     date: str
@@ -30,11 +34,15 @@ class YandexRealtyCallsOperator(BaseOperator):
     """Collect Yandex Realty calls for a period and write one file per day.
 
     Calls are fetched once for ``[date_from, date_to]``, grouped by their
-    ``date`` field in memory, and written to ``{base_dir}/{account_id}/
+    ``date`` field in memory, and written to ``{base_dir}/{dag_id}/{account_id}/
     {safe_run_id}/{date}.{ext}`` (the ``account_id`` segment is omitted when
-    ``account_id`` is None).  When ``add_snapshot_ts=True`` the DAG-run start
-    timestamp is injected into each record — JSON output only; the CSV schema
-    never gains a ``snapshot_ts`` column.
+    ``account_id`` is None).  ``dag_id`` keeps dots and replaces other unsafe
+    characters with ``_``; ``.``, ``..`` and a ``dag_id`` containing a newline
+    raise ``ValueError``.  An operator outside a DAG uses the
+    ``adhoc_{owner}`` segment instead of ``dag_id``.
+    When ``add_snapshot_ts=True`` the DAG-run start timestamp is injected into
+    each record — JSON output only; the CSV schema never gains a
+    ``snapshot_ts`` column.
     """
 
     template_fields = ("date_from", "date_to", "conn_id")
@@ -75,15 +83,32 @@ class YandexRealtyCallsOperator(BaseOperator):
         """
         return re.sub(r"[^\w-]", "_", component)
 
+    def _safe_dag_id(self) -> str:
+        """Return the ``dag_id`` path segment or raise ``ValueError``.
+
+        ``.`` and ``..`` would leave ``base_dir``; a newline (Airflow accepts
+        it at the end of a ``dag_id``) would be replaced by ``_`` and merge two
+        DAGs into one folder.
+        """
+        dag_id = self.dag_id
+        if dag_id in (".", "..") or "\n" in dag_id:
+            raise ValueError(f"dag_id {dag_id!r} cannot be used as a path segment")
+        return _DAG_ID_UNSAFE.sub("_", dag_id)
+
     def _build_path(self, run_id: str, date: str, account_id: str | None = None) -> str:
+        safe_dag_id = self._safe_dag_id()
         safe_run_id = self._safe(run_id)
         safe_date = self._safe(date)
         ext = "json" if self.output_format == "json" else "csv"
         if account_id is not None:
             return os.path.join(
-                self.base_dir, self._safe(account_id), safe_run_id, f"{safe_date}.{ext}"
+                self.base_dir,
+                safe_dag_id,
+                self._safe(account_id),
+                safe_run_id,
+                f"{safe_date}.{ext}",
             )
-        return os.path.join(self.base_dir, safe_run_id, f"{safe_date}.{ext}")
+        return os.path.join(self.base_dir, safe_dag_id, safe_run_id, f"{safe_date}.{ext}")
 
     def _write(self, records: list[dict], path: str) -> None:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -98,6 +123,9 @@ class YandexRealtyCallsOperator(BaseOperator):
                 writer.writerows(records)
 
     def execute(self, context) -> list[CallRecord]:
+        # Fail before any API call: a bad dag_id would otherwise surface only
+        # after the export, and never for an empty period.
+        self._safe_dag_id()
         hook = YandexRealtyHook(conn_id=self.conn_id, account_id=self.account_id)
         calls = hook.get_calls(self.date_from, self.date_to)
 
