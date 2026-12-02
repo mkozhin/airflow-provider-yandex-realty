@@ -24,8 +24,8 @@ from airflow_provider_yandex_realty.hooks.yandex_realty import (
 _AUTH = AccountAuth(
     x_authorization="partner-key",
     token="y0__tok",
-    client_id="103575674",
-    agency_id="417938",
+    client_id="1000001",
+    agency_id="123456",
 )
 
 
@@ -101,14 +101,14 @@ class TestMapRecord:
         hook = _make_hook()
         record = hook._map_record(
             _sample_call(complaint={"status": "accepted", "refundAmount": 1500}),
-            client_id="103575674",
+            client_id="1000001",
         )
         assert len(record) == 15
         assert list(record.keys()) == list(CALL_FIELDS)
         assert record["call_datetime"] == "2026-06-09T10:00:00+03:00"
         assert record["date"] == "2026-06-09"
         # account_id sits right after date (order already pinned by CALL_FIELDS).
-        assert record["account_id"] == "103575674"
+        assert record["account_id"] == "1000001"
         # Old export column name must be gone (belt & suspenders — key order is
         # already pinned by ``list(record.keys()) == list(CALL_FIELDS)`` above).
         assert "client_id" not in record
@@ -266,8 +266,8 @@ class TestMakeRequest:
         assert kwargs["headers"]["Authorization"] == "OAuth y0__tok"
         assert kwargs["timeout"] == 30
         assert kwargs["params"] == {
-            "clientId": "103575674",
-            "agencyId": "417938",
+            "clientId": "1000001",
+            "agencyId": "123456",
             "fromDate": "2026-06-01",
             "toDate": "2026-06-09",
             "pageNum": 2,
@@ -391,7 +391,7 @@ class TestGetCalls:
             extra=json.dumps(
                 {
                     "x_authorization": "partner-key",
-                    "agency_id": "417938",
+                    "agency_id": "123456",
                     "accounts": [
                         {"client_id": "111222"},
                         {"client_id": "333444"},
@@ -425,7 +425,7 @@ class TestGetCalls:
             extra=json.dumps(
                 {
                     "x_authorization": "partner-key",
-                    "agency_id": "417938",
+                    "agency_id": "123456",
                     "accounts": [
                         {"client_id": "a.b/c"},
                     ],
@@ -451,7 +451,7 @@ class TestGetCalls:
             x_authorization="partner-key",
             token="y0__tok",
             client_id="999888",
-            agency_id="417938",
+            agency_id="123456",
         )
         page0 = {"totalPages": 1, "calls": [_sample_call(), _sample_call()]}
         with patch.object(hook, "_make_request", side_effect=[page0]):
@@ -480,7 +480,7 @@ class TestGetCalls:
 
 class TestAuthCache:
     def test_get_connection_called_once_across_pages(self):
-        hook = YandexRealtyHook(conn_id="yr_test", account_id="103575674")
+        hook = YandexRealtyHook(conn_id="yr_test", account_id="1000001")
         conn = Connection(
             conn_id="yr_test",
             conn_type="http",
@@ -488,8 +488,8 @@ class TestAuthCache:
             extra=json.dumps(
                 {
                     "x_authorization": "partner-key",
-                    "agency_id": "417938",
-                    "accounts": [{"client_id": "103575674"}],
+                    "agency_id": "123456",
+                    "accounts": [{"client_id": "1000001"}],
                 }
             ),
         )
@@ -513,8 +513,8 @@ class TestAuthCache:
             extra=json.dumps(
                 {
                     "x_authorization": "partner-key",
-                    "agency_id": "417938",
-                    "client_id": "103575674",
+                    "agency_id": "123456",
+                    "client_id": "1000001",
                 }
             ),
         )
@@ -523,7 +523,7 @@ class TestAuthCache:
         auth2 = hook._get_auth()
         assert auth1 is auth2
         hook.get_connection.assert_called_once()
-        assert auth1.client_id == "103575674"
+        assert auth1.client_id == "1000001"
         assert auth1.token == "y0__tok"
 
 

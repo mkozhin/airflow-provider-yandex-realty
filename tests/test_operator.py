@@ -174,13 +174,13 @@ def test_operator_invalid_format():
 
 
 def test_operator_path_with_account_id(tmp_path):
-    op = _make_operator(base_dir=str(tmp_path), account_id="103575674")
+    op = _make_operator(base_dir=str(tmp_path), account_id="1000001")
     record = _make_record("2026-06-01")
 
     with patch.object(YandexRealtyHook, "get_calls", return_value=[record]):
         result = op.execute(_make_context())
 
-    assert "103575674" in result[0]["path"]
+    assert "1000001" in result[0]["path"]
 
 
 def test_operator_path_without_account_id(tmp_path):

@@ -30,9 +30,9 @@ pip install airflow-provider-yandex-realty
 ```json
 {
   "x_authorization": "Vertis public-partner-...",
-  "agency_id": "417938",
+  "agency_id": "123456",
   "accounts": [
-    {"client_id": "103575674"},
+    {"client_id": "1000001"},
     {"client_id": "67890"}
   ]
 }
@@ -43,8 +43,8 @@ pip install airflow-provider-yandex-realty
 ```json
 {
   "x_authorization": "Vertis public-partner-...",
-  "agency_id": "417938",
-  "client_id": "103575674"
+  "agency_id": "123456",
+  "client_id": "1000001"
 }
 ```
 

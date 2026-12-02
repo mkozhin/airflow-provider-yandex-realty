@@ -6,8 +6,8 @@
 ## Контекст
 
 `airflow-provider-yandex-realty` — один из семейства провайдеров сбора звонков
-(`airflow-provider-avito`, `airflow-provider-cian`), лежащих на уровень выше в
-`/home/mgcom/mkozhin/`. API у них разное, но идея одинаковая: hook инкапсулирует
+(`airflow-provider-avito`, `airflow-provider-cian`), лежащих в соседних
+репозиториях. API у них разное, но идея одинаковая: hook инкапсулирует
 авторизацию и пагинацию, operator собирает записи за период, группирует по дате и
 пишет файлы.
 
