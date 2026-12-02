@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-02
 
 ### Fixed
 - `YandexRealtyCallsOperator` files of different DAGs no longer share a folder
