@@ -12,18 +12,26 @@ ensure_gcs_bucket ─┘
 Внутри каждого `TaskGroup` (`cabinet_{account_id}`):
 
 ```
-collect → make_gcs_params → upload_gcs → load_bq  ↘
-          make_s3_params  → upload_s3              cleanup
+collect ─┬→ make_gcs_params → upload_gcs ─┬→ load_bq ─┐
+         ├→ make_bq_params ───────────────┘           ├→ cleanup
+         └→ make_s3_params → upload_s3 ───────────────┘
+                             (upload_gcs → cleanup тоже напрямую)
 ```
+
+`cleanup` зависит напрямую от `upload_gcs`, `load_bq` и `upload_s3` и срабатывает
+(`all_done`) только после завершения всех трёх. Иначе при падении одной mapped-загрузки
+`load_bq` получил бы `upstream_failed`, и `cleanup` мог бы удалить файлы, которые ещё
+читают остальные загрузки.
 
 ## Каждый кабинет
 
-- хранит файлы в отдельной папке: `{BASE_DIR}/{account_id}/{run_id}/{date}.json`
+- хранит файлы в отдельной папке: `{BASE_DIR}/{dag_id}/{account_id}/{safe_run_id}/{date}.json`
+  (`safe_run_id` — `run_id` с символами вне `[\w-]`, заменёнными на `_`)
 - кладёт промежуточные файлы в GCS: `{GCS_PREFIX}/{account_id}/{run_id}/{date}.json`
 - загружает в отдельную BQ таблицу: `{BQ_TABLE}_{account_id}` (WRITE_APPEND — звонки
   накапливаются исторически; различать снимки помогает поле `snapshot_ts`)
 - кладёт в S3: `{S3_PREFIX}/{account_id}/_year=.../_month=.../_day=.../_date=.../{date}.json`
-- чистит только свою папку после завершения загрузок
+- чистит только свои папки (берёт их из `path`, который вернул `collect`) после завершения загрузок
 
 ## Формат extra в Airflow connection (мульти-аккаунт)
 
@@ -200,14 +208,10 @@ def yandex_realty_to_bq_and_s3_multi_account():
         return params
 
     @task(trigger_rule="all_done")
-    def cleanup(results: list[dict], account_id: str, **context) -> None:
-        if not results:
-            return
-        sid = safe_id(context["run_id"])
-        run_dir = os.path.join(BASE_DIR, account_id, sid)
-        if not os.path.isdir(run_dir):
-            return
-        shutil.rmtree(run_dir)
+    def cleanup(results: list[dict] | None) -> None:
+        for run_dir in {os.path.dirname(r["path"]) for r in results or []}:
+            if os.path.isdir(run_dir):
+                shutil.rmtree(run_dir)
 
     def make_cabinet_group(account: Account, bucket_ready) -> None:
         acc_id = account.id
@@ -258,7 +262,7 @@ def yandex_realty_to_bq_and_s3_multi_account():
 
             bucket_ready >> collect >> [gcs_params, bq_params, s3_params]
             gcs_done >> bq_done
-            [bq_done, s3_done] >> cleanup(results, account_id=acc_id)
+            [gcs_done, bq_done, s3_done] >> cleanup(results)
 
     bucket_ready = ensure_gcs_bucket()
     accounts = list_accounts(YANDEX_REALTY_CONN_ID)

@@ -7,6 +7,8 @@ import sys
 import types
 from unittest.mock import MagicMock, patch
 
+from airflow.models.baseoperator import BaseOperator
+
 from airflow_provider_yandex_realty.accounts import Account
 
 _MOD_NAME = "examples.bq_and_s3_multi_account_dag"
@@ -32,6 +34,24 @@ _MISSING_PROVIDERS = [
 ]
 
 
+class _StubPartial:
+    """Mimics `Operator.partial(...)` and returns a real task on `expand_kwargs`."""
+
+    def __init__(self, task_id: str):
+        self.task_id = task_id
+
+    def expand_kwargs(self, _kwargs):
+        return _StubOperator(task_id=self.task_id)
+
+
+class _StubOperator(BaseOperator):
+    """Real BaseOperator so that the DAG graph (upstream ids) can be inspected."""
+
+    @classmethod
+    def partial(cls, task_id: str, **_kwargs):
+        return _StubPartial(task_id)
+
+
 def _make_provider_stubs() -> dict[str, types.ModuleType]:
     """Build a dict of stub modules to inject into sys.modules."""
     stubs: dict[str, types.ModuleType] = {}
@@ -49,19 +69,15 @@ def _make_provider_stubs() -> dict[str, types.ModuleType]:
     gcs_mod.GCSHook = MagicMock(name="GCSHook")
 
     gcs_to_bq_mod = _get("airflow.providers.google.cloud.transfers.gcs_to_bigquery")
-    GCSToBQ = MagicMock(name="GCSToBigQueryOperator")
-    GCSToBQ.partial = MagicMock(return_value=MagicMock())
-    gcs_to_bq_mod.GCSToBigQueryOperator = GCSToBQ
+    gcs_to_bq_mod.GCSToBigQueryOperator = type("GCSToBigQueryOperator", (_StubOperator,), {})
 
     local_to_gcs_mod = _get("airflow.providers.google.cloud.transfers.local_to_gcs")
-    LocalToGCS = MagicMock(name="LocalFilesystemToGCSOperator")
-    LocalToGCS.partial = MagicMock(return_value=MagicMock())
-    local_to_gcs_mod.LocalFilesystemToGCSOperator = LocalToGCS
+    local_to_gcs_mod.LocalFilesystemToGCSOperator = type(
+        "LocalFilesystemToGCSOperator", (_StubOperator,), {}
+    )
 
     s3_mod = _get("airflow.providers.amazon.aws.transfers.local_to_s3")
-    LocalToS3 = MagicMock(name="LocalFilesystemToS3Operator")
-    LocalToS3.partial = MagicMock(return_value=MagicMock())
-    s3_mod.LocalFilesystemToS3Operator = LocalToS3
+    s3_mod.LocalFilesystemToS3Operator = type("LocalFilesystemToS3Operator", (_StubOperator,), {})
 
     return stubs
 
@@ -178,3 +194,73 @@ class TestMultiAccountDagTaskGroups:
         task_group_ids = set(dag_obj.task_group_dict.keys())
         assert "cabinet_a_b" in task_group_ids
         assert "cabinet_c_d" in task_group_ids
+
+
+def _cleanup_callable(mod, account_id: str = "aa"):
+    dag_obj = _get_dag_obj(mod)
+    return dag_obj.get_task(f"cabinet_{account_id}.cleanup").python_callable
+
+
+class TestMultiAccountDagCleanup:
+    """cleanup removes the run folders taken from the `path` values of collect."""
+
+    def test_removes_all_folders_from_paths_and_keeps_neighbour(self, tmp_path):
+        mod = _import_dag_module([Account(id="aa")])
+        cleanup = _cleanup_callable(mod)
+
+        dir_1 = tmp_path / "dag_a" / "aa" / "run_1"
+        dir_2 = tmp_path / "dag_a" / "bb" / "run_1"
+        neighbour = tmp_path / "dag_b" / "aa" / "run_1"
+        sibling_run = tmp_path / "dag_a" / "aa" / "run_2"
+        for d in (dir_1, dir_2, neighbour, sibling_run):
+            d.mkdir(parents=True)
+            (d / "2026-01-01.json").write_text("{}")
+
+        cleanup([
+            {"path": str(dir_1 / "2026-01-01.json"), "date": "2026-01-01"},
+            {"path": str(dir_1 / "2026-01-02.json"), "date": "2026-01-02"},
+            {"path": str(dir_2 / "2026-01-01.json"), "date": "2026-01-01"},
+        ])
+
+        assert not dir_1.exists()
+        assert not dir_2.exists()
+        assert (neighbour / "2026-01-01.json").exists()
+        assert (sibling_run / "2026-01-01.json").exists()
+
+    def test_none_and_empty_results_do_not_call_rmtree(self):
+        mod = _import_dag_module([Account(id="aa")])
+        cleanup = _cleanup_callable(mod)
+
+        with patch.object(mod.shutil, "rmtree") as rmtree:
+            cleanup(None)
+            cleanup([])
+
+        rmtree.assert_not_called()
+
+    def test_missing_folder_is_ignored_and_neighbour_stays(self, tmp_path):
+        mod = _import_dag_module([Account(id="aa")])
+        cleanup = _cleanup_callable(mod)
+
+        neighbour = tmp_path / "dag_b" / "aa" / "run_1"
+        neighbour.mkdir(parents=True)
+        sibling_run = tmp_path / "dag_a" / "aa" / "run_2"
+        sibling_run.mkdir(parents=True)
+        missing = tmp_path / "dag_a" / "aa" / "run_1"
+
+        cleanup([{"path": str(missing / "2026-01-01.json"), "date": "2026-01-01"}])
+
+        assert neighbour.exists()
+        assert sibling_run.exists()
+        assert (tmp_path / "dag_a" / "aa").exists()
+
+    def test_cleanup_trigger_rule_and_upstreams(self):
+        mod = _import_dag_module([Account(id="aa")])
+        dag_obj = _get_dag_obj(mod)
+        task = dag_obj.get_task("cabinet_aa.cleanup")
+
+        assert task.trigger_rule == "all_done"
+        assert {
+            "cabinet_aa.upload_gcs",
+            "cabinet_aa.load_bq",
+            "cabinet_aa.upload_s3",
+        } <= task.upstream_task_ids
