@@ -86,9 +86,10 @@ class YandexRealtyCallsOperator(BaseOperator):
     def _safe_dag_id(self) -> str:
         """Return the ``dag_id`` path segment or raise ``ValueError``.
 
-        ``.`` and ``..`` would leave ``base_dir``; a newline (Airflow accepts
-        it at the end of a ``dag_id``) would be replaced by ``_`` and merge two
-        DAGs into one folder.
+        ``..`` would leave ``base_dir`` for its parent; ``.`` would stay inside
+        ``base_dir`` but drop the DAG segment, so DAGs would share one folder.
+        A newline (Airflow accepts it at the end of a ``dag_id``) would be
+        replaced by ``_`` and merge two DAGs into one folder.
         """
         dag_id = self.dag_id
         if dag_id in (".", "..") or "\n" in dag_id:
